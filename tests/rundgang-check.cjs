@@ -19,6 +19,13 @@ const schritt=t=>console.log('✓ '+t);
     IDBObjectStore.prototype.get=function(k){window.__idb.push(`${this.transaction.db.name}/${this.name}/${k}`);if(k!=='archiv')return get.call(this,k);
       const q={result:undefined,error:null,onsuccess:null,onerror:null};
       navigator.storage.getDirectory().then(r=>r.getDirectoryHandle('Mosaik Archivordner')).then(h=>{q.result=h;q.onsuccess&&q.onsuccess();},()=>{q.result=undefined;q.onsuccess&&q.onsuccess();});return q;};});
+  await ctx.addInitScript(()=>{
+    window.mitExif=async(blob,zeit)=>{const z=new TextEncoder().encode(zeit+'\0'),t=new Uint8Array(8+18+4+18+4+z.length),d=new DataView(t.buffer);
+      t.set([0x4D,0x4D,0,42]);d.setUint32(4,8);d.setUint16(8,1);d.setUint16(10,0x8769);d.setUint16(12,4);d.setUint32(14,1);d.setUint32(18,30);d.setUint32(22,0);
+      d.setUint16(30,1);d.setUint16(32,0x9003);d.setUint16(34,2);d.setUint32(36,z.length);d.setUint32(40,52);d.setUint32(44,0);t.set(z,52);
+      const app=new Uint8Array(4+6+t.length),a=new DataView(app.buffer);a.setUint16(0,0xFFE1);a.setUint16(2,2+6+t.length);app.set([0x45,0x78,0x69,0x66,0,0],4);app.set(t,10);
+      const j=new Uint8Array(await blob.arrayBuffer());return new Blob([j.slice(0,2),app,j.slice(2)],{type:'image/jpeg'});};
+  });
   const neueSeite=async()=>{const p=await ctx.newPage();p.on('pageerror',e=>fehler.push(e.message));p.on('console',m=>{if(m.type()==='error')fehler.push('console: '+m.text());});return p;};
   let page=await neueSeite();
   const shot=async(n,p=page)=>{await p.waitForTimeout(500);await p.screenshot({path:path.join(out,n+'.png')});};
@@ -35,11 +42,6 @@ const schritt=t=>console.log('✓ '+t);
     const bild=(w,h,farbe,text)=>{const c=new OffscreenCanvas(w,h),x=c.getContext('2d');const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,farbe);g.addColorStop(1,'#223');x.fillStyle=g;x.fillRect(0,0,w,h);
       x.fillStyle='#fff';x.font=`bold ${Math.round(h/10)}px sans-serif`;for(let i=0;i<4;i++)x.fillText(text,i*w/4+20,h/2);x.fillStyle='#7a4';x.fillRect(w/2-60,h*.35,120,h*.3);return c.convertToBlob({type:'image/jpeg',quality:.8});};
     // Kamera-Zeitstempel (EXIF DateTimeOriginal) wie bei echten Fotos einsetzen – Big-Endian-TIFF, IFD0 → Exif-IFD → 0x9003
-    window.mitExif=async(blob,zeit)=>{const z=new TextEncoder().encode(zeit+'\0'),t=new Uint8Array(8+18+4+18+4+z.length),d=new DataView(t.buffer);
-      t.set([0x4D,0x4D,0,42]);d.setUint32(4,8);d.setUint16(8,1);d.setUint16(10,0x8769);d.setUint16(12,4);d.setUint32(14,1);d.setUint32(18,30);d.setUint32(22,0);
-      d.setUint16(30,1);d.setUint16(32,0x9003);d.setUint16(34,2);d.setUint32(36,z.length);d.setUint32(40,52);d.setUint32(44,0);t.set(z,52);
-      const app=new Uint8Array(4+6+t.length),a=new DataView(app.buffer);a.setUint16(0,0xFFE1);a.setUint16(2,2+6+t.length);app.set([0x45,0x78,0x69,0x66,0,0],4);app.set(t,10);
-      const j=new Uint8Array(await blob.arrayBuffer());return new Blob([j.slice(0,2),app,j.slice(2)],{type:'image/jpeg'});};
     const pj=await archiv.getDirectoryHandle(PROJ,{create:true}),sp=await pj.getDirectoryHandle('_Spektron',{create:true});
     await schreibe(sp,'_Projekt.json',JSON.stringify({nr:'26.0700'}));
     const f360=await (await pj.getDirectoryHandle('Fotos',{create:true})).getDirectoryHandle('360',{create:true});
@@ -367,6 +369,62 @@ const schritt=t=>console.log('✓ '+t);
   assert.equal(await datei('Fotos/360/A.jpg'),vorA,'altes A.jpg verloren');assert.equal(await datei('Fotos/_360/A.jpg'),vorNeuA);
   assert.equal(await datei('Fotos/360/B.jpg'),null);assert.equal(await datei('Fotos/_360/B.jpg'),vorA);assert.ok(await datei('Fotos/_360/B (2).jpg'));
   schritt('Gleicher Name in „Fotos\\360“ und „Fotos\\_360“ mit gleicher Größe: beide bleiben (Inhalt verglichen); ein neues Foto mit dem Namen eines Fotos im früheren Ordner bekommt „ (2)“');
+
+  // 8c) Vorher/Nachher: zweiter Ortstermin im selben Raum
+  const VN='26.0703 Vorhernachher Dr.Ka';
+  await page.evaluate(async P=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const pj=await a.getDirectoryHandle(P,{create:true});
+    await pj.getDirectoryHandle('_Spektron',{create:true});const f=await (await pj.getDirectoryHandle('Fotos',{create:true})).getDirectoryHandle('_360',{create:true});
+    const t1=await f.getDirectoryHandle('Termin 1',{create:true}),t2=await f.getDirectoryHandle('Termin 2',{create:true});
+    const schreibe=async(d,n,b)=>{const w=await (await d.getFileHandle(n,{create:true})).createWritable();await w.write(b);await w.close();};
+    const bild=async(farbe,marke)=>{const c=new OffscreenCanvas(2048,1024),x=c.getContext('2d');x.fillStyle=farbe;x.fillRect(0,0,2048,1024);x.fillStyle='#f00';x.fillRect(marke*2048-40,472,80,80);return c.convertToBlob({type:'image/jpeg'});};
+    await schreibe(t1,'Kueche.jpg',await mitExif(await bild('#963',.5),'2026:11:01 09:00:00'));
+    await schreibe(t1,'Flur.jpg',await mitExif(await bild('#555',.5),'2026:11:01 09:05:00'));        // rote Marke bei yaw 0
+    await schreibe(t2,'Flur saniert.jpg',await mitExif(await bild('#ddd',.75),'2026:12:04 10:00:00'));   // dieselbe Stelle liegt hier bei yaw 90
+  },VN);
+  await page.goto(url+'#projekt='+encodeURIComponent(VN));
+  await page.waitForFunction(()=>S.rg&&S.rg.raeume.length===3&&S.viewer&&S.viewer.isLoaded&&S.viewer.isLoaded(),null,{timeout:30000});
+  assert.deepEqual(await page.evaluate(()=>S.rg.raeume.map(r=>[r.id,r.titel])),[['r2','Kueche'],['r1','Flur'],['r3','Flur saniert']]);
+  await page.evaluate(()=>{S.rg.raeume[0].durchgaenge=[{id:'d1',ziel:'r1',yaw:0,pitch:-3}];S.rg.raeume[1].durchgaenge=[{id:'d2',ziel:'r2',yaw:180,pitch:-3}];S.rg.zaehler.durchgang=2;geaendert();});
+  await page.click('#mBearbeiten');await page.evaluate(()=>S.viewer.loadScene('r3'));await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded()&&document.getElementById('vorherWahl'));
+  await page.selectOption('#vorherWahl','r1');
+  await page.waitForFunction(()=>S.rg.raeume[2].vorher&&document.getElementById('meldeKnopf'));
+  assert.deepEqual(await page.evaluate(()=>sichtbar().map(r=>r.id)),['r2','r3'],'früherer Stand noch im Rundgang');
+  await page.click('#meldeKnopf');await page.waitForSelector('#vergleich .vgA .pnlm-render-container');
+  assert.match(await page.locator('#vergleich .vgLeiste').textContent(),/dieselbe Stelle/);
+  await page.waitForFunction(()=>S.vergleich.va.isLoaded()&&S.vergleich.vb.isLoaded(),null,{timeout:20000});
+  await page.evaluate(()=>{S.vergleich.va.setYaw(0,false);S.vergleich.vb.setYaw(90,false);});   // beide zeigen auf die rote Marke
+  await page.click('#vgUebernehmen');
+  await page.waitForFunction(()=>S.rg.raeume[2].vorher.ausgerichtet&&!document.getElementById('vergleich'));
+  const r3=await page.evaluate(()=>S.rg.raeume[2]);
+  assert.ok(Math.abs(r3.vorher.versatz+90)<1,JSON.stringify(r3.vorher));
+  assert.deepEqual(r3.durchgaenge.map(d=>[d.id,d.ziel,Math.round(d.yaw)]),[['d3','r2',-90]]);   // Tür zur Küche: im alten Foto yaw 180, im neuen 180-(-90)... = -90
+  // Ansehen: Pfeil aus der Küche führt jetzt in den neuen Stand; Vergleich dreht gemeinsam
+  await page.click('#mAnsehen');await page.evaluate(()=>S.viewer.loadScene('r2'));await page.waitForFunction(()=>S.aktuell==='r2'&&S.viewer.isLoaded());
+  assert.equal(await page.locator('#pano .durchgang .schild').first().textContent(),'Flur saniert');
+  await page.locator('#pano .durchgang').first().click({force:true});await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded());
+  assert.equal(await page.isVisible('#bVergleich'),true);
+  await page.evaluate(()=>S.viewer.lookAt(0,90,90,false));
+  await page.click('#bVergleich');await page.waitForFunction(()=>S.vergleich&&S.vergleich.va.isLoaded()&&S.vergleich.vb.isLoaded(),null,{timeout:20000});
+  await page.waitForTimeout(300);
+  assert.ok(Math.abs(await page.evaluate(()=>S.vergleich.va.getYaw()))<1,'Vorher-Bild nicht mitgedreht');
+  await page.evaluate(()=>S.vergleich.vb.setYaw(120,false));await page.waitForTimeout(300);
+  assert.ok(Math.abs(await page.evaluate(()=>S.vergleich.va.getYaw())-30)<1,'Vorher-Bild folgt nicht');
+  await shot('8c-vorher-nachher');
+  await page.click('#vgSchieber');assert.equal(await page.evaluate(()=>document.getElementById('vergleich').classList.contains('schieber')),true);
+  await page.waitForTimeout(300);await shot('8c-schieber');
+  await page.click('#vgZu');assert.equal(await page.locator('#vergleich').count(),0);
+  assert.ok(Math.abs(await page.evaluate(()=>S.viewer.getYaw())-120)<1,'Blick nach dem Vergleich nicht übernommen');
+  // Weitergabe: Vergleich steckt mit drin
+  const vnHtml=await page.evaluate(async()=>await (await weitergabeBauen()).text());fs.writeFileSync(path.join(out,'weitergabe-vn.html'),vnHtml);
+  const p4=await neueSeite();await p4.goto(basis+'/tests/out/weitergabe-vn.html');
+  await p4.waitForFunction(()=>typeof v==='object'&&v.isLoaded&&v.isLoaded(),null,{timeout:30000});
+  assert.deepEqual(await p4.locator('#raeume button').allTextContents(),['Kueche','Flur saniert']);
+  await p4.evaluate(()=>v.loadScene('r3'));await p4.waitForFunction(()=>v.getScene()==='r3'&&v.isLoaded()&&getComputedStyle(document.getElementById('vgKnopf')).display==='block');
+  await p4.click('#vgKnopf');await p4.waitForFunction(()=>vgO&&vgO.va.isLoaded&&vgO.va.isLoaded());
+  await p4.evaluate(()=>vgO.vb.setYaw(90,false));await p4.waitForTimeout(300);
+  assert.ok(Math.abs(await p4.evaluate(()=>vgO.va.getYaw()))<1);
+  await shot('8c-weitergabe',p4);await p4.close();
+  schritt('Vorher/Nachher: früherer Stand zugeordnet und aus dem Rundgang genommen, Ausrichtung per Klick (Versatz -90), Durchgänge übernommen und umgeleitet, Bilder drehen gemeinsam (nebeneinander und Schieber), auch in der weitergegebenen Datei');
 
   // 9) Beispiel ohne Projekt
   await page.goto(url);await page.click('text=Beispiel ansehen');

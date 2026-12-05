@@ -13,6 +13,21 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.4.0 (05.12.2026) – Vorher/Nachher
+
+Plan: `claude/rundgangkit-ausbau-plan.md`, Punkt 4 (F8, F9 wie empfohlen).
+
+- Bearbeiten → „Vorher/Nachher“: einem Raum seinen **früheren Stand** (Foto eines anderen Ortstermins, z. B. `Fotos/_360/Termin 1`)
+  zuordnen. Gespeichert als `vorher: {raum, versatz, ausgerichtet?}`. Der frühere Raum verschwindet aus dem Rundgang (F8) und steht in
+  der Raumliste als „früherer Stand von …“; Pfeile, die auf ihn zeigten, führen jetzt in den neuen Stand.
+- **Ausrichten:** Haben beide Räume eine Blickrichtung im selben Plan, ergibt sich der Versatz von selbst. Sonst „Vergleich ausrichten“:
+  beide Bilder auf dieselbe Stelle drehen, „Ausrichtung übernehmen“. Hat der neue Stand noch keine Durchgänge, werden die des früheren
+  übernommen und um den Versatz gedreht (Meldung: bitte prüfen).
+- **„⇆ Vorher/Nachher“** oben rechts (nur in Räumen mit früherem Stand): beide Bilder **nebeneinander** oder mit **Schieber**,
+  sie drehen und zoomen gemeinsam (wer zuletzt angefasst wurde, führt). Beim Schließen bleibt der Blick im Rundgang erhalten.
+- **Weitergabe** enthält den Vergleich (F9): je verglichenem Raum zusätzlich das frühere Bild (rund 1–3 MB), Knopf „⇆ Vorher/Nachher“.
+- `vergleichBauen` ist eigenständig und steckt unverändert in der weitergegebenen Datei (wie `zeichneKarte`).
+
 ## 0.3.0 (05.12.2026) – Notizen im Bild und schneller Aufbau
 
 Plan: `claude/rundgangkit-ausbau-plan.md` (Punkte 1 und 2; gebaut nach den Empfehlungen F1–F4, Antworten stehen noch aus).
@@ -109,7 +124,7 @@ NODE_PATH=<node_modules mit playwright> node tests/rundgang-check.cjs
 Die Browser-Prüfung legt im privaten Dateisystem des Browsers ein erfundenes Archiv an (gezeichnete 360°-Bilder 6000 × 3000 und
 4096 × 2048, ein flaches Foto, eine .insp-Datei, ein Projekt ohne Fotos, ein Projekt vor Spektron) und prüft: Öffnen aus der
 Projektzentrale, Verkleinern, gelbe Zeilen, Durchgang setzen per Klick, Umbenennen, Startblick, Raumwechsel, Neu laden ohne neue
-Kopien, Verschieben aus `Fotos/360`, Notizen (setzen, Messwert, verschieben, Blase, Weitergabe mit/ohne), Aufnahmezeit aus EXIF und Dateiname, Sortieren, Pfeil-Vorschlag aus dem Plan, „Weg zurück setzen“, Grundriss-Karte (Plan aus einer erfundenen PlanKit-Datei mit zwei Blättern, Standort und
+Kopien, Verschieben aus `Fotos/360`, Notizen (setzen, Messwert, verschieben, Blase, Weitergabe mit/ohne), Aufnahmezeit aus EXIF und Dateiname, Sortieren, Pfeil-Vorschlag aus dem Plan, „Weg zurück setzen“, Vorher/Nachher (Zuordnen, Ausrichten mit Versatz, Durchgänge übernehmen und umleiten, gemeinsames Drehen, Schieber, Weitergabe), Grundriss-Karte (Plan aus einer erfundenen PlanKit-Datei mit zwei Blättern, Standort und
 Blickrichtung per Klick, Raumwechsel über die Karte), Ansicht als Foto (Bildschirmmitte und gerechnetes Foto zeigen dieselbe Stelle:
 rote Marke bei yaw 90, blaue bei 45° nach oben), Fotos hinzufügen, Schutz vor Überschreiben, die weitergegebene Datei (auch schmal mit Touch), Beispiel, keine Anfrage ins
 Internet, keine Fehler. Bildschirmfotos in `tests/out/`.
