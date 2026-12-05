@@ -1,0 +1,48 @@
+name: Prüfungen
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '47 3 * * *'   # nachts: meldet, wenn sich spektron-ordner.js in der Projektzentrale geändert hat
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefungen:
+    name: RundgangKit (Bau, Kopie, Chromium mit erfundenen Daten)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: index.html passt zu src/app.html
+        run: node tools/bauen.mjs --pruefen
+      - name: spektron-ordner.js byte-gleich mit der Projektzentrale
+        run: |
+          git clone --quiet --depth 1 https://github.com/kaspersebastian83-dot/Projektzentrale.git ../projektzentrale
+          cmp spektron-ordner.js ../projektzentrale/spektron-ordner.js
+      - name: Playwright installieren (fest, nicht im Repository)
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Prüfung im Browser
+        run: node tests/rundgang-check.cjs
+        env:
+          LANG: C.UTF-8
+      - name: Bildschirmfotos bei Fehlschlag
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bildschirmfotos
+          path: tests/out/

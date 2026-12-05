@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RundgangKit – Spektron</title>
+<!--
+  RundgangKit – der 360°-Rundgang (Spektron). Eine einzige Datei, offline, ohne Server.
+  Liest die 360°-Fotos eines Projekts aus „Fotos/360“ (auch Unterordner), macht je Foto einmal eine verkleinerte Arbeitskopie
+  (höchstens 4096 × 2048 Bildpunkte) und speichert Räume, Durchgänge und Startblicke in „_Spektron/RundgangKit/_Rundgang.json“.
+  Die Originalfotos werden nie verändert, verschoben oder gelöscht.
+  „Als Datei weitergeben“ erzeugt eine einzelne HTML-Datei mit allen Bildern, die ohne Spektron in jedem Browser läuft (auch am Handy).
+  360°-Anzeige: Pannellum 2.5.6 (MIT-Lizenz, © Matthew Petroff, https://pannellum.org) – unverändert eingebettet, siehe vendor/.
+  Gebaut aus src/app.html mit tools/bauen.mjs – bitte nicht index.html von Hand ändern.
+-->
+<style id="pnStil">
+/* Pannellum 2.5.6, https://github.com/mpetroff/pannellum */
+.pnlm-container{margin:0;padding:0;overflow:hidden;position:relative;cursor:default;width:100%;height:100%;font-family:Helvetica,"Nimbus Sans L","Liberation Sans",Arial,sans-serif;background:#f4f4f4 url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2267%22%20height%3D%22100%22%20viewBox%3D%220%200%2067%20100%22%3E%0A%3Cpath%20stroke%3D%22%23ccc%22%20fill%3D%22none%22%20d%3D%22M33.5%2C50%2C0%2C63%2C33.5%2C75%2C67%2C63%2C33.5%2C50m-33.5-50%2C67%2C25m-0.5%2C0%2C0%2C75m-66.5-75%2C67-25m-33.5%2C75%2C0%2C25m0-100%2C0%2C50%22%2F%3E%0A%3C%2Fsvg%3E%0A') repeat;-webkit-user-select:none;-khtml-user-select:none;-moz-user-select:none;-o-user-select:none;-ms-user-select:none;user-select:none;outline:0;line-height:1.4;contain:content}.pnlm-container *{box-sizing:content-box}.pnlm-ui{position:absolute;width:100%;height:100%;z-index:1}.pnlm-grab{cursor:grab;cursor:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20height%3D%2226%22%20width%3D%2226%22%3E%0A%3Cpath%20stroke%3D%22%23000%22%20stroke-width%3D%221px%22%20fill%3D%22%23fff%22%20d%3D%22m15.3%2020.5s6.38-6.73%204.64-8.24-3.47%201.01-3.47%201.01%203.61-5.72%201.41-6.49c-2.2-0.769-3.33%204.36-3.33%204.36s0.873-5.76-1.06-5.76-1.58%205.39-1.58%205.39-0.574-4.59-2.18-4.12c-1.61%200.468-0.572%205.51-0.572%205.51s-1.58-4.89-2.93-3.79c-1.35%201.11%200.258%205.25%200.572%206.62%200.836%202.43%202.03%202.94%202.17%205.55%22%2F%3E%0A%3C%2Fsvg%3E%0A') 12 8,default}.pnlm-grabbing{cursor:grabbing;cursor:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20height%3D%2226%22%20width%3D%2226%22%3E%0A%3Cpath%20stroke%3D%22%23000%22%20stroke-width%3D%221px%22%20fill%3D%22%23fff%22%20d%3D%22m15.3%2020.5s5.07-5.29%203.77-6.74c-1.31-1.45-2.53%200.14-2.53%200.14s2.74-3.29%200.535-4.06c-2.2-0.769-2.52%201.3-2.52%201.3s0.81-2.13-1.12-2.13-1.52%201.77-1.52%201.77-0.261-1.59-1.87-1.12c-1.61%200.468-0.874%202.17-0.874%202.17s-0.651-1.55-2-0.445c-1.35%201.11-0.68%202.25-0.365%203.62%200.836%202.43%202.03%202.94%202.17%205.55%22%2F%3E%0A%3C%2Fsvg%3E%0A') 12 8,default}.pnlm-sprite{background-image:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%22208%22%3E%0A%3Ccircle%20fill-opacity%3D%22.78%22%20cy%3D%22117%22%20cx%3D%2213%22%20r%3D%2211%22%20fill%3D%22%23fff%22%2F%3E%0A%3Ccircle%20fill-opacity%3D%22.78%22%20cy%3D%22143%22%20cx%3D%2213%22%20r%3D%2211%22%20fill%3D%22%23fff%22%2F%3E%0A%3Ccircle%20cy%3D%22169%22%20cx%3D%2213%22%20r%3D%227%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%2F%3E%0A%3Ccircle%20cy%3D%22195%22%20cx%3D%2213%22%20r%3D%227%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%2F%3E%0A%3Ccircle%20cx%3D%2213%22%20cy%3D%22195%22%20r%3D%222.5%22%2F%3E%0A%3Cpath%20d%3D%22m5%2083v6h2v-4h4v-2zm10%200v2h4v4h2v-6zm-5%205v6h6v-6zm-5%205v6h6v-2h-4v-4zm14%200v4h-4v2h6v-6z%22%2F%3E%0A%3Cpath%20d%3D%22m13%20110a7%207%200%200%200%20-7%207%207%207%200%200%200%207%207%207%207%200%200%200%207%20-7%207%207%200%200%200%20-7%20-7zm-1%203h2v2h-2zm0%203h2v5h-2z%22%2F%3E%0A%3Cpath%20d%3D%22m5%2057v6h2v-4h4v-2zm10%200v2h4v4h2v-6zm-10%2010v6h6v-2h-4v-4zm14%200v4h-4v2h6v-6z%22%2F%3E%0A%3Cpath%20d%3D%22m17%2038v2h-8v-2z%22%2F%3E%0A%3Cpath%20d%3D%22m12%209v3h-3v2h3v3h2v-3h3v-2h-3v-3z%22%2F%3E%0A%3Cpath%20d%3D%22m13%20136-6.125%206.125h4.375v7.875h3.5v-7.875h4.375z%22%2F%3E%0A%3Cpath%20d%3D%22m10.428%20173.33v-5.77l5-2.89v5.77zm1-1.73%203-1.73-3.001-1.74z%22%2F%3E%0A%3C%2Fsvg%3E%0A')}.pnlm-container:-moz-full-screen{height:100%!important;width:100%!important;position:static!important}.pnlm-container:-webkit-full-screen{height:100%!important;width:100%!important;position:static!important}.pnlm-container:-ms-fullscreen{height:100%!important;width:100%!important;position:static!important}.pnlm-container:fullscreen{height:100%!important;width:100%!important;position:static!important}.pnlm-render-container{cursor:inherit;position:absolute;height:100%;width:100%}.pnlm-controls{margin-top:4px;background-color:#fff;border:1px solid #999;border-color:rgba(0,0,0,0.4);border-radius:3px;cursor:pointer;z-index:2;-webkit-transform:translateZ(9999px);transform:translateZ(9999px)}.pnlm-control:hover{background-color:#f8f8f8}.pnlm-controls-container{position:absolute;top:0;left:4px;z-index:1}.pnlm-zoom-controls{width:26px;height:52px}.pnlm-zoom-in{width:100%;height:50%;position:absolute;top:0;border-radius:3px 3px 0 0}.pnlm-zoom-out{width:100%;height:50%;position:absolute;bottom:0;background-position:0 -26px;border-top:1px solid #ddd;border-top-color:rgba(0,0,0,0.10);border-radius:0 0 3px 3px}.pnlm-fullscreen-toggle-button,.pnlm-orientation-button,.pnlm-hot-spot-debug-indicator{width:26px;height:26px}.pnlm-hot-spot-debug-indicator{position:absolute;top:50%;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;background-color:rgba(255,255,255,0.5);border-radius:13px;display:none}.pnlm-orientation-button-inactive{background-position:0 -156px}.pnlm-orientation-button-active{background-position:0 -182px}.pnlm-fullscreen-toggle-button-inactive{background-position:0 -52px}.pnlm-fullscreen-toggle-button-active{background-position:0 -78px}.pnlm-panorama-info{position:absolute;bottom:4px;background-color:rgba(0,0,0,0.7);border-radius:0 3px 3px 0;padding-right:10px;color:#fff;text-align:left;display:none;z-index:2;-webkit-transform:translateZ(9999px);transform:translateZ(9999px)}.pnlm-title-box{position:relative;font-size:20px;display:table;padding-left:5px;margin-bottom:3px}.pnlm-author-box{position:relative;font-size:12px;display:table;padding-left:5px}.pnlm-load-box{position:absolute;top:50%;left:50%;width:200px;height:150px;margin:-75px 0 0 -100px;background-color:rgba(0,0,0,0.7);border-radius:3px;text-align:center;font-size:20px;display:none;color:#fff}.pnlm-load-box p{margin:20px 0}.pnlm-lbox{position:absolute;top:50%;left:50%;width:20px;height:20px;margin:-10px 0 0 -10px;display:none}.pnlm-loading{animation-duration:1.5s;-webkit-animation-duration:1.5s;animation-name:pnlm-mv;-webkit-animation-name:pnlm-mv;animation-iteration-count:infinite;-webkit-animation-iteration-count:infinite;animation-timing-function:linear;-webkit-animation-timing-function:linear;height:10px;width:10px;background-color:#fff;position:relative}@keyframes pnlm-mv{from{left:0;top:0}25%{left:10px;top:0}50%{left:10px;top:10px}75%{left:0;top:10px}to{left:0;top:0}}@-webkit-keyframes pnlm-mv{from{left:0;top:0}25%{left:10px;top:0}50%{left:10px;top:10px}75%{left:0;top:10px}to{left:0;top:0}}.pnlm-load-button{position:absolute;top:50%;left:50%;width:200px;height:100px;margin:-50px 0 0 -100px;background-color:rgba(0,0,0,.7);border-radius:3px;text-align:center;font-size:20px;display:table;color:#fff;cursor:pointer}.pnlm-load-button:hover{background-color:rgba(0,0,0,.8)}.pnlm-load-button p{display:table-cell;vertical-align:middle}.pnlm-info-box{font-size:15px;position:absolute;top:50%;left:50%;width:200px;height:150px;margin:-75px 0 0 -100px;background-color:#000;border-radius:3px;display:table;text-align:center;color:#fff;table-layout:fixed}.pnlm-info-box a,.pnlm-author-box a{color:#fff;word-wrap:break-word;overflow-wrap:break-word}.pnlm-info-box p{display:table-cell;vertical-align:middle;padding:0 5px 0 5px}.pnlm-error-msg{display:none}.pnlm-about-msg{font-size:11px;line-height:11px;color:#fff;padding:5px 8px 5px 8px;background:rgba(0,0,0,0.7);border-radius:3px;position:absolute;top:50px;left:50px;display:none;opacity:0;-moz-transition:opacity .3s ease-in-out;-webkit-transition:opacity .3s ease-in-out;-o-transition:opacity .3s ease-in-out;-ms-transition:opacity .3s ease-in-out;transition:opacity .3s ease-in-out;z-index:1}.pnlm-about-msg a:link,.pnlm-about-msg a:visited{color:#fff}.pnlm-about-msg a:hover,.pnlm-about-msg a:active{color:#eee}.pnlm-hotspot-base{position:absolute;visibility:hidden;cursor:default;vertical-align:middle;top:0;z-index:1}.pnlm-hotspot{height:26px;width:26px;border-radius:13px}.pnlm-hotspot:hover{background-color:rgba(255,255,255,0.2)}.pnlm-hotspot.pnlm-info{background-position:0 -104px}.pnlm-hotspot.pnlm-scene{background-position:0 -130px}div.pnlm-tooltip span{visibility:hidden;position:absolute;border-radius:3px;background-color:rgba(0,0,0,0.7);color:#fff;text-align:center;max-width:200px;padding:5px 10px;margin-left:-220px;cursor:default}div.pnlm-tooltip:hover span{visibility:visible}div.pnlm-tooltip:hover span:after{content:'';position:absolute;width:0;height:0;border-width:10px;border-style:solid;border-color:rgba(0,0,0,0.7) transparent transparent transparent;bottom:-20px;left:-10px;margin:0 50%}.pnlm-compass{position:absolute;width:50px;height:50px;right:4px;bottom:4px;border-radius:25px;background-image:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20height%3D%2250%22%20width%3D%2250%22%3E%0A%3Cpath%20d%3D%22m24.5078%206-3.2578%2018h7.5l-3.25781-18h-0.984376zm-3.2578%2020%203.2578%2018h0.9844l3.2578-18h-7.5zm1.19531%200.9941h5.10938l-2.5547%2014.1075-2.5547-14.1075z%22%2F%3E%0A%3C%2Fsvg%3E%0A');cursor:default;display:none}.pnlm-world{position:absolute;left:50%;top:50%}.pnlm-face{position:absolute;-webkit-transform-origin:0 0;transform-origin:0 0}.pnlm-dragfix,.pnlm-preview-img{position:absolute;height:100%;width:100%}.pnlm-preview-img{background-size:cover;background-position:center}.pnlm-lbar{width:150px;margin:0 auto;border:#fff 1px solid;height:6px}.pnlm-lbar-fill{background:#fff;height:100%;width:0}.pnlm-lmsg{font-size:12px}.pnlm-fade-img{position:absolute;top:0;left:0}.pnlm-pointer{cursor:pointer}
+</style>
+<style>
+:root{--bg:#eef4fb;--panel:#fff;--line:#dce8f5;--line2:#c2d6ec;--text:#21303e;--muted:#6b8199;--accent:#3f7cc0;--accent2:#356aa8;--logo:#363A90;
+  --gelb:#fff6d6;--gelbRand:#e8c860;--rot:#b3261e;
+  --sans:'IBM Plex Sans',"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--sans);color:var(--text);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;cursor:pointer}
+header{background:var(--panel);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:12px;padding:8px 16px;flex:none;flex-wrap:wrap}
+header svg{width:34px;height:34px;flex:none}
+.brand b{font-size:18px;letter-spacing:.2px}
+.brand span{display:block;font-size:12px;color:var(--muted);margin-top:-2px}
+.brand small{font-size:11px;font-weight:500;color:var(--muted);background:#eef4fb;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+#projekt{margin-left:6px;padding-left:14px;border-left:1px solid var(--line2);min-width:0;flex:1}
+#projekt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#projekt span{font-size:12px;color:var(--muted)}
+.btn{border:1px solid var(--line2);background:#fff;color:var(--text);border-radius:8px;padding:8px 13px;font-size:14px;white-space:nowrap;text-decoration:none;display:inline-block}
+.btn:hover{background:#f4f9fe;border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent2)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.klein{padding:4px 9px;font-size:13px}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9cc3ee;outline-offset:1px}
+.modus{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.modus button{border:0;background:#fff;padding:8px 14px;font-size:14px;color:var(--text)}
+.modus button.an{background:var(--accent);color:#fff;font-weight:600}
+header .rueck,header .hilfe{font-size:13px;color:var(--muted);white-space:nowrap;text-decoration:none}
+header .hilfe{margin-left:auto}
+header .rueck:hover,header .hilfe:hover{color:var(--accent)}
+main{flex:1;display:flex;min-height:0}
+#bild{flex:1;position:relative;background:#0b1522;min-width:0}
+#pano{position:absolute;inset:0}
+#seite{width:330px;flex:none;background:var(--panel);border-left:1px solid var(--line2);overflow:auto;padding:12px 14px 24px}
+#seite h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 6px}
+#seite h3:first-child{margin-top:0}
+.raum{display:flex;gap:9px;align-items:center;padding:6px;border:1px solid transparent;border-radius:9px;cursor:pointer}
+.raum:hover{background:#f4f9fe}
+.raum.akt{border-color:var(--accent);background:#eef5fd}
+.raum.aus{opacity:.5}
+.raum img{width:76px;height:38px;object-fit:cover;border-radius:5px;flex:none;background:#dfe8f2}
+.raum .t{flex:1;min-width:0}
+.raum .t b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.raum .t span{font-size:12px;color:var(--muted)}
+.raum .pf{display:flex;flex-direction:column;gap:2px}
+.raum .pf button{border:1px solid var(--line2);background:#fff;border-radius:5px;font-size:10px;line-height:1;padding:3px 5px}
+.marke{font-size:11px;background:#e5f0fb;color:var(--accent2);border-radius:5px;padding:0 5px;margin-left:4px;font-weight:600}
+.gelb{background:var(--gelb);border:1px solid var(--gelbRand);border-radius:8px;padding:8px 10px;font-size:13px;margin:8px 0}
+.gelb b{font-weight:600}
+.feld{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+#seite input[type=text],#seite select{width:100%;font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line2);border-radius:7px;background:#fff}
+.reihe{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.dg{display:flex;align-items:center;gap:6px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
+.dg span{flex:1}
+.leise{font-size:13px;color:var(--muted);line-height:1.45}
+#hinweis{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(20,30,45,.88);color:#fff;padding:9px 16px;border-radius:9px;font-size:14px;z-index:5;display:none;max-width:80%;text-align:center}
+#hinweis.auf{display:block}
+#hinweis button{margin-left:10px;background:transparent;color:#cfe3fb;border:1px solid #6c8fb8;border-radius:6px;padding:2px 8px}
+#bild.setzen #pano{cursor:crosshair}
+#bild.setzen .pnlm-ui,#bild.setzen .pnlm-dragfix{cursor:crosshair!important}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:6;padding:20px}
+#start.weg{display:none}
+#start .karte{background:#fff;border:1px solid var(--line2);border-radius:14px;max-width:560px;padding:26px 28px;box-shadow:0 8px 30px rgba(30,60,100,.08)}
+#start .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+#start h2{margin:4px 0 10px;font-size:22px}
+#start p{line-height:1.5;margin:0 0 16px;white-space:pre-line}
+#start .knoepfe{display:flex;gap:8px;flex-wrap:wrap}
+#start .btn{padding:11px 18px;font-size:15px}
+#arbeit{position:absolute;inset:0;background:rgba(238,244,251,.92);z-index:8;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:15px}
+#arbeit.auf{display:flex}
+#arbeit .balken{width:280px;height:8px;background:#d8e4f1;border-radius:4px;overflow:hidden}
+#arbeit .balken i{display:block;height:100%;background:var(--accent);width:0}
+#melden{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#21303e;color:#fff;padding:10px 18px;border-radius:9px;font-size:14px;z-index:20;display:none;max-width:86%}
+#melden.auf{display:block}
+#stand{font-size:12px;color:var(--muted);margin-top:14px}
+/* Durchgänge im Bild */
+.durchgang{width:46px;height:46px;cursor:pointer}
+.durchgang .kreis{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--accent2);font-weight:700;transition:transform .15s}
+.durchgang:hover .kreis{transform:scale(1.12)}
+.durchgang .schild{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:rgba(20,30,45,.85);color:#fff;font-size:13px;padding:3px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.durchgang.neu .kreis{border-color:#e0a100}
+#menue{position:absolute;z-index:7;background:#fff;border:1px solid var(--line2);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:8px;display:none;min-width:200px}
+#menue.auf{display:block}
+#menue b{display:block;font-size:13px;padding:4px 6px 8px}
+#menue button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:6px;font-size:14px}
+#menue button:hover{background:#f0f6fd}
+#menue button.weg{color:var(--rot)}
+@media (max-width:760px){main{flex-direction:column}#seite{width:auto;height:38%;border-left:0;border-top:1px solid var(--line2)}#projekt{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="44 4 106 101" aria-hidden="true"><g fill="#363A90"><circle cx="93.44" cy="14.19" r="3.15"/><circle cx="117.44" cy="17.06" r="8.1"/><circle cx="75.19" cy="17.94" r="8.1"/><circle cx="94.56" cy="27.06" r="4.18"/><circle cx="130.94" cy="31.94" r="3.15"/><circle cx="60.44" cy="36.94" r="3.15"/><circle cx="119.81" cy="38.81" r="4.18"/><circle cx="71.81" cy="43.06" r="4.18"/><circle cx="102.31" cy="43.81" r="5.78"/><circle cx="139.94" cy="54.19" r="8.1"/><circle cx="54.06" cy="54.69" r="8.1"/><circle cx="86.56" cy="56.44" r="5.78"/><circle cx="103.81" cy="63.94" r="5.78"/><circle cx="121.94" cy="67.44" r="4.18"/><circle cx="74.44" cy="71.06" r="4.18"/><circle cx="133.94" cy="72.19" r="3.15"/><circle cx="62.81" cy="77.06" r="3.15"/><circle cx="99.81" cy="82.56" r="4.18"/><circle cx="119.44" cy="91.44" r="8.1"/><circle cx="75.81" cy="92.19" r="8.1"/><circle cx="99.81" cy="95.56" r="3.15"/></g><g stroke="#363A90"><line x1="93.44" y1="14.19" x2="117.44" y2="17.06" stroke-width="1.4"/><line x1="75.19" y1="17.94" x2="60.44" y2="36.94" stroke-width="1.4"/><line x1="130.94" y1="31.94" x2="139.94" y2="54.19" stroke-width="1.4"/><line x1="54.06" y1="54.69" x2="62.81" y2="77.06" stroke-width="1.4"/><line x1="133.94" y1="72.19" x2="119.44" y2="91.44" stroke-width="1.4"/><line x1="75.81" y1="92.19" x2="99.81" y2="95.56" stroke-width="1.4"/><line x1="94.56" y1="27.06" x2="102.31" y2="43.81" stroke-width="1.17"/><line x1="86.56" y1="56.44" x2="74.44" y2="71.06" stroke-width="1.17"/><line x1="103.81" y1="63.94" x2="121.94" y2="67.44" stroke-width="1.17"/></g></svg>
+  <div class="brand"><b>RundgangKit <small id="version" title="Version">v0.0.0</small></b><span>Der 360°-Rundgang · Spektron</span></div>
+  <div id="projekt"><b id="pName">–</b><span id="pInfo"></span></div>
+  <div class="modus" role="group" aria-label="Ansicht"><button id="mAnsehen" class="an" type="button">Ansehen</button><button id="mBearbeiten" type="button">Bearbeiten</button></div>
+  <button class="btn" id="ordner" type="button">Projektordner öffnen</button>
+  <button class="btn" id="weitergeben" type="button" disabled title="Den Rundgang als eine HTML-Datei speichern, die man ohne Spektron öffnen kann – auch am Handy">Als Datei weitergeben …</button>
+  <a class="hilfe" id="lnkHilfe" href="../aidkit/#app-rundgangkit" target="aidkit" rel="noopener" title="Handbuch-Kapitel zu RundgangKit">📘 Handbuch</a>
+  <a class="rueck" id="lnkRueck" href="../rueckmeldung/?app=rundgangkit" target="rueckmeldung" rel="noopener" title="Fehler oder Wunsch melden – öffnet das Rückmeldeformular, Programm, Version und Projektnummer sind schon eingetragen">💬 Rückmeldung ↗</a>
+</header>
+<main>
+  <div id="bild">
+    <div id="pano" aria-label="360°-Ansicht des Raums"></div>
+    <div id="hinweis" role="status"></div>
+    <div id="menue" role="menu"></div>
+    <div id="arbeit" role="status"><div id="arbeitText">Bitte warten …</div><div class="balken"><i id="arbeitBalken"></i></div></div>
+    <div id="start"><div class="karte">
+      <div class="eyebrow" id="sEyebrow"></div>
+      <h2 id="sTitel">360°-Rundgang</h2>
+      <p id="sText">Öffne einen Projektordner. RundgangKit zeigt die 360°-Fotos aus dem Ordner „Fotos\360“ als Rundgang: Raum für Raum, mit Durchgängen zum Anklicken.</p>
+      <div class="knoepfe" id="sKnoepfe"></div>
+    </div></div>
+  </div>
+  <aside id="seite"></aside>
+</main>
+<div id="melden" role="alert"></div>
+<input type="file" id="fotoWahl" accept=".jpg,.jpeg,image/jpeg" multiple hidden>
+
+<script type="text/plain" id="pnQuelle">
+// Pannellum 2.5.6, https://github.com/mpetroff/pannellum
+window.libpannellum=function(E,g,p){function Ba(K){function ja(a,e){return 1==a.level&&1!=e.level?-1:1==e.level&&1!=a.level?1:e.timestamp-a.timestamp}function Q(a,e){return a.level!=e.level?a.level-e.level:a.diff-e.diff}function ka(a,e,c,g,l,h){this.vertices=a;this.side=e;this.level=c;this.x=g;this.y=l;this.path=h.replace("%s",e).replace("%l",c).replace("%x",g).replace("%y",l)}function Ja(a,e,g,p,l){var h;var d=e.vertices;h=la(a,d.slice(0,3));var u=la(a,d.slice(3,6)),x=la(a,d.slice(6,9)),d=la(a,d.slice(9,
+12)),t=h[0]+u[0]+x[0]+d[0];-4==t||4==t?h=!1:(t=h[1]+u[1]+x[1]+d[1],h=-4==t||4==t?!1:4!=h[2]+u[2]+x[2]+d[2]);if(h){h=e.vertices;u=h[0]+h[3]+h[6]+h[9];x=h[1]+h[4]+h[7]+h[10];d=h[2]+h[5]+h[8]+h[11];t=Math.sqrt(u*u+x*x+d*d);d=Math.asin(d/t);u=Math.atan2(x,u)-p;u+=u>Math.PI?-2*Math.PI:u<-Math.PI?2*Math.PI:0;u=Math.abs(u);e.diff=Math.acos(Math.sin(g)*Math.sin(d)+Math.cos(g)*Math.cos(d)*Math.cos(u));u=!1;for(x=0;x<c.nodeCache.length;x++)if(c.nodeCache[x].path==e.path){u=!0;c.nodeCache[x].timestamp=c.nodeCacheTimestamp++;
+c.nodeCache[x].diff=e.diff;c.currentNodes.push(c.nodeCache[x]);break}u||(e.timestamp=c.nodeCacheTimestamp++,c.currentNodes.push(e),c.nodeCache.push(e));if(e.level<c.level){var d=m.cubeResolution*Math.pow(2,e.level-m.maxLevel),u=Math.ceil(d*m.invTileResolution)-1,x=d%m.tileResolution*2,k=2*d%m.tileResolution;0===k&&(k=m.tileResolution);0===x&&(x=2*m.tileResolution);t=0.5;if(e.x==u||e.y==u)t=1-m.tileResolution/(m.tileResolution+k);var y=1-t,d=[],s=t,z=t,D=t,I=y,A=y,B=y;if(k<m.tileResolution)if(e.x==
+u&&e.y!=u){if(A=z=0.5,"d"==e.side||"u"==e.side)B=D=0.5}else e.x!=u&&e.y==u&&(I=s=0.5,"l"==e.side||"r"==e.side)&&(B=D=0.5);x<=m.tileResolution&&(e.x==u&&(s=0,I=1,"l"==e.side||"r"==e.side)&&(D=0,B=1),e.y==u&&(z=0,A=1,"d"==e.side||"u"==e.side)&&(D=0,B=1));k=[h[0],h[1],h[2],h[0]*s+h[3]*I,h[1]*t+h[4]*y,h[2]*D+h[5]*B,h[0]*s+h[6]*I,h[1]*z+h[7]*A,h[2]*D+h[8]*B,h[0]*t+h[9]*y,h[1]*z+h[10]*A,h[2]*D+h[11]*B];k=new ka(k,e.side,e.level+1,2*e.x,2*e.y,m.fullpath);d.push(k);e.x==u&&x<=m.tileResolution||(k=[h[0]*s+
+h[3]*I,h[1]*t+h[4]*y,h[2]*D+h[5]*B,h[3],h[4],h[5],h[3]*t+h[6]*y,h[4]*z+h[7]*A,h[5]*D+h[8]*B,h[0]*s+h[6]*I,h[1]*z+h[7]*A,h[2]*D+h[8]*B],k=new ka(k,e.side,e.level+1,2*e.x+1,2*e.y,m.fullpath),d.push(k));e.x==u&&x<=m.tileResolution||e.y==u&&x<=m.tileResolution||(k=[h[0]*s+h[6]*I,h[1]*z+h[7]*A,h[2]*D+h[8]*B,h[3]*t+h[6]*y,h[4]*z+h[7]*A,h[5]*D+h[8]*B,h[6],h[7],h[8],h[9]*s+h[6]*I,h[10]*t+h[7]*y,h[11]*D+h[8]*B],k=new ka(k,e.side,e.level+1,2*e.x+1,2*e.y+1,m.fullpath),d.push(k));e.y==u&&x<=m.tileResolution||
+(k=[h[0]*t+h[9]*y,h[1]*z+h[10]*A,h[2]*D+h[11]*B,h[0]*s+h[6]*I,h[1]*z+h[7]*A,h[2]*D+h[8]*B,h[9]*s+h[6]*I,h[10]*t+h[7]*y,h[11]*D+h[8]*B,h[9],h[10],h[11]],k=new ka(k,e.side,e.level+1,2*e.x,2*e.y+1,m.fullpath),d.push(k));for(e=0;e<d.length;e++)Ja(a,d[e],g,p,l)}}}function ta(){return[-1,1,-1,1,1,-1,1,-1,-1,-1,-1,-1,1,1,1,-1,1,1,-1,-1,1,1,-1,1,-1,1,1,1,1,1,1,1,-1,-1,1,-1,-1,-1,-1,1,-1,-1,1,-1,1,-1,-1,1,-1,1,1,-1,1,-1,-1,-1,-1,-1,-1,1,1,1,-1,1,1,1,1,-1,1,1,-1,-1]}function ua(a,e,c){var g=Math.sin(e);e=Math.cos(e);
+if("x"==c)return[a[0],e*a[1]+g*a[2],e*a[2]-g*a[1],a[3],e*a[4]+g*a[5],e*a[5]-g*a[4],a[6],e*a[7]+g*a[8],e*a[8]-g*a[7]];if("y"==c)return[e*a[0]-g*a[2],a[1],e*a[2]+g*a[0],e*a[3]-g*a[5],a[4],e*a[5]+g*a[3],e*a[6]-g*a[8],a[7],e*a[8]+g*a[6]];if("z"==c)return[e*a[0]+g*a[1],e*a[1]-g*a[0],a[2],e*a[3]+g*a[4],e*a[4]-g*a[3],a[5],e*a[6]+g*a[7],e*a[7]-g*a[6],a[8]]}function ma(a){return[a[0],a[4],a[8],a[12],a[1],a[5],a[9],a[13],a[2],a[6],a[10],a[14],a[3],a[7],a[11],a[15]]}function Ka(a){La(a,a.path+"."+m.extension,
+function(e,c){a.texture=e;a.textureLoaded=c?2:1},va.crossOrigin)}function la(a,e){var c=[a[0]*e[0]+a[1]*e[1]+a[2]*e[2],a[4]*e[0]+a[5]*e[1]+a[6]*e[2],a[11]+a[8]*e[0]+a[9]*e[1]+a[10]*e[2],1/(a[12]*e[0]+a[13]*e[1]+a[14]*e[2])],g=c[0]*c[3],l=c[1]*c[3],c=c[2]*c[3],h=[0,0,0];-1>g&&(h[0]=-1);1<g&&(h[0]=1);-1>l&&(h[1]=-1);1<l&&(h[1]=1);if(-1>c||1<c)h[2]=1;return h}function Ea(){console.log("Reducing canvas size due to error 1286!");A.width=Math.round(A.width/2);A.height=Math.round(A.height/2)}var A=g.createElement("canvas");
+A.style.width=A.style.height="100%";K.appendChild(A);var c,a,U,V,$,R,wa,ga,m,z,F,ca,Fa,Y,na,va;this.init=function(L,e,Ca,H,l,h,d,u){function x(a){if(E){var e=a*a*4,h=new Uint8ClampedArray(e),c=u.backgroundColor?u.backgroundColor:[0,0,0];c[0]*=255;c[1]*=255;c[2]*=255;for(var b=0;b<e;b++)h[b++]=c[0],h[b++]=c[1],h[b++]=c[2];a=new ImageData(h,a,a);for(t=0;6>t;t++)0==m[t].width&&(m[t]=a)}}e===p&&(e="equirectangular");if("equirectangular"!=e&&"cubemap"!=e&&"multires"!=e)throw console.log("Error: invalid image type specified!"),
+{type:"config error"};z=e;m=L;F=Ca;va=u||{};if(c){U&&(a.detachShader(c,U),a.deleteShader(U));V&&(a.detachShader(c,V),a.deleteShader(V));a.bindBuffer(a.ARRAY_BUFFER,null);a.bindBuffer(a.ELEMENT_ARRAY_BUFFER,null);c.texture&&a.deleteTexture(c.texture);if(c.nodeCache)for(L=0;L<c.nodeCache.length;L++)a.deleteTexture(c.nodeCache[L].texture);a.deleteProgram(c);c=p}ga=p;var t,E=!1,y;if("cubemap"==z)for(t=0;6>t;t++)0<m[t].width?(y===p&&(y=m[t].width),y!=m[t].width&&console.log("Cube faces have inconsistent widths: "+
+y+" vs. "+m[t].width)):E=!0;"cubemap"==z&&0!==(y&y-1)&&(navigator.userAgent.toLowerCase().match(/(iphone|ipod|ipad).* os 8_/)||navigator.userAgent.toLowerCase().match(/(iphone|ipod|ipad).* os 9_/)||navigator.userAgent.toLowerCase().match(/(iphone|ipod|ipad).* os 10_/)||navigator.userAgent.match(/Trident.*rv[ :]*11\./))||(a||(a=A.getContext("experimental-webgl",{alpha:!1,depth:!1})),a&&1286==a.getError()&&Ea());if(!a&&("multires"==z&&m.hasOwnProperty("fallbackPath")||"cubemap"==z)&&("WebkitAppearance"in
+g.documentElement.style||navigator.userAgent.match(/Trident.*rv[ :]*11\./)||-1!==navigator.appVersion.indexOf("MSIE 10"))){R&&K.removeChild(R);R=g.createElement("div");R.className="pnlm-world";H=m.basePath?m.basePath+m.fallbackPath:m.fallbackPath;var Q="frblud".split(""),S=0;l=function(){var a=g.createElement("canvas");a.className="pnlm-face pnlm-"+Q[this.side]+"face";R.appendChild(a);var e=a.getContext("2d");a.style.width=this.width+4+"px";a.style.height=this.height+4+"px";a.width=this.width+4;a.height=
+this.height+4;e.drawImage(this,2,2);var h=e.getImageData(0,0,a.width,a.height),c=h.data,b,d;for(b=2;b<a.width-2;b++)for(d=0;4>d;d++)c[4*(b+a.width)+d]=c[4*(b+2*a.width)+d],c[4*(b+a.width*(a.height-2))+d]=c[4*(b+a.width*(a.height-3))+d];for(b=2;b<a.height-2;b++)for(d=0;4>d;d++)c[4*(b*a.width+1)+d]=c[4*(b*a.width+2)+d],c[4*((b+1)*a.width-2)+d]=c[4*((b+1)*a.width-3)+d];for(d=0;4>d;d++)c[4*(a.width+1)+d]=c[4*(2*a.width+2)+d],c[4*(2*a.width-2)+d]=c[4*(3*a.width-3)+d],c[4*(a.width*(a.height-2)+1)+d]=c[4*
+(a.width*(a.height-3)+2)+d],c[4*(a.width*(a.height-1)-2)+d]=c[4*(a.width*(a.height-2)-3)+d];for(b=1;b<a.width-1;b++)for(d=0;4>d;d++)c[4*b+d]=c[4*(b+a.width)+d],c[4*(b+a.width*(a.height-1))+d]=c[4*(b+a.width*(a.height-2))+d];for(b=1;b<a.height-1;b++)for(d=0;4>d;d++)c[b*a.width*4+d]=c[4*(b*a.width+1)+d],c[4*((b+1)*a.width-1)+d]=c[4*((b+1)*a.width-2)+d];for(d=0;4>d;d++)c[d]=c[4*(a.width+1)+d],c[4*(a.width-1)+d]=c[4*(2*a.width-2)+d],c[a.width*(a.height-1)*4+d]=c[4*(a.width*(a.height-2)+1)+d],c[4*(a.width*
+a.height-1)+d]=c[4*(a.width*(a.height-1)-2)+d];e.putImageData(h,0,0);D.call(this)};var D=function(){0<this.width?($===p&&($=this.width),$!=this.width&&console.log("Fallback faces have inconsistent widths: "+$+" vs. "+this.width)):E=!0;S++;6==S&&($=this.width,K.appendChild(R),d())},E=!1;for(t=0;6>t;t++)h=new Image,h.crossOrigin=va.crossOrigin?va.crossOrigin:"anonymous",h.side=t,h.onload=l,h.onerror=D,h.src="multires"==z?H.replace("%s",Q[t])+"."+m.extension:m[t].src;x($)}else{if(!a)throw console.log("Error: no WebGL support detected!"),
+{type:"no webgl"};"cubemap"==z&&x(y);m.fullpath=m.basePath?m.basePath+m.path:m.path;m.invTileResolution=1/m.tileResolution;L=ta();wa=[];for(t=0;6>t;t++)wa[t]=L.slice(12*t,12*t+12),L=ta();L=0;if("equirectangular"==z){if(L=a.getParameter(a.MAX_TEXTURE_SIZE),Math.max(m.width/2,m.height)>L)throw console.log("Error: The image is too big; it's "+m.width+"px wide, but this device's maximum supported size is "+2*L+"px."),{type:"webgl size error",width:m.width,maxWidth:2*L};}else if("cubemap"==z&&y>a.getParameter(a.MAX_CUBE_MAP_TEXTURE_SIZE))throw console.log("Error: The image is too big; it's "+
+y+"px wide, but this device's maximum supported size is "+L+"px."),{type:"webgl size error",width:y,maxWidth:L};u===p||u.horizonPitch===p&&u.horizonRoll===p||(ga=[u.horizonPitch==p?0:u.horizonPitch,u.horizonRoll==p?0:u.horizonRoll]);y=a.TEXTURE_2D;a.viewport(0,0,a.drawingBufferWidth,a.drawingBufferHeight);a.getShaderPrecisionFormat&&(e=a.getShaderPrecisionFormat(a.FRAGMENT_SHADER,a.HIGH_FLOAT))&&1>e.precision&&(oa=oa.replace("highp","mediump"));U=a.createShader(a.VERTEX_SHADER);e=s;"multires"==z&&
+(e=k);a.shaderSource(U,e);a.compileShader(U);V=a.createShader(a.FRAGMENT_SHADER);e=pa;"cubemap"==z?(y=a.TEXTURE_CUBE_MAP,e=qa):"multires"==z&&(e=bb);a.shaderSource(V,e);a.compileShader(V);c=a.createProgram();a.attachShader(c,U);a.attachShader(c,V);a.linkProgram(c);a.getShaderParameter(U,a.COMPILE_STATUS)||console.log(a.getShaderInfoLog(U));a.getShaderParameter(V,a.COMPILE_STATUS)||console.log(a.getShaderInfoLog(V));a.getProgramParameter(c,a.LINK_STATUS)||console.log(a.getProgramInfoLog(c));a.useProgram(c);
+c.drawInProgress=!1;e=u.backgroundColor?u.backgroundColor:[0,0,0];a.clearColor(e[0],e[1],e[2],1);a.clear(a.COLOR_BUFFER_BIT);c.texCoordLocation=a.getAttribLocation(c,"a_texCoord");a.enableVertexAttribArray(c.texCoordLocation);"multires"!=z?(ca||(ca=a.createBuffer()),a.bindBuffer(a.ARRAY_BUFFER,ca),a.bufferData(a.ARRAY_BUFFER,new Float32Array([-1,1,1,1,1,-1,-1,1,1,-1,-1,-1]),a.STATIC_DRAW),a.vertexAttribPointer(c.texCoordLocation,2,a.FLOAT,!1,0,0),c.aspectRatio=a.getUniformLocation(c,"u_aspectRatio"),
+a.uniform1f(c.aspectRatio,a.drawingBufferWidth/a.drawingBufferHeight),c.psi=a.getUniformLocation(c,"u_psi"),c.theta=a.getUniformLocation(c,"u_theta"),c.f=a.getUniformLocation(c,"u_f"),c.h=a.getUniformLocation(c,"u_h"),c.v=a.getUniformLocation(c,"u_v"),c.vo=a.getUniformLocation(c,"u_vo"),c.rot=a.getUniformLocation(c,"u_rot"),a.uniform1f(c.h,H/(2*Math.PI)),a.uniform1f(c.v,l/Math.PI),a.uniform1f(c.vo,h/Math.PI*2),"equirectangular"==z&&(c.backgroundColor=a.getUniformLocation(c,"u_backgroundColor"),a.uniform4fv(c.backgroundColor,
+e.concat([1]))),c.texture=a.createTexture(),a.bindTexture(y,c.texture),"cubemap"==z?(a.texImage2D(a.TEXTURE_CUBE_MAP_POSITIVE_X,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m[1]),a.texImage2D(a.TEXTURE_CUBE_MAP_NEGATIVE_X,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m[3]),a.texImage2D(a.TEXTURE_CUBE_MAP_POSITIVE_Y,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m[4]),a.texImage2D(a.TEXTURE_CUBE_MAP_NEGATIVE_Y,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m[5]),a.texImage2D(a.TEXTURE_CUBE_MAP_POSITIVE_Z,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m[0]),a.texImage2D(a.TEXTURE_CUBE_MAP_NEGATIVE_Z,
+0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m[2])):m.width<=L?(a.uniform1i(a.getUniformLocation(c,"u_splitImage"),0),a.texImage2D(y,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m)):(a.uniform1i(a.getUniformLocation(c,"u_splitImage"),1),H=g.createElement("canvas"),H.width=m.width/2,H.height=m.height,H=H.getContext("2d"),H.drawImage(m,0,0),l=H.getImageData(0,0,m.width/2,m.height),a.texImage2D(y,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,l),c.texture2=a.createTexture(),a.activeTexture(a.TEXTURE1),a.bindTexture(y,c.texture2),a.uniform1i(a.getUniformLocation(c,
+"u_image1"),1),H.drawImage(m,-m.width/2,0),l=H.getImageData(0,0,m.width/2,m.height),a.texImage2D(y,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,l),a.texParameteri(y,a.TEXTURE_WRAP_S,a.CLAMP_TO_EDGE),a.texParameteri(y,a.TEXTURE_WRAP_T,a.CLAMP_TO_EDGE),a.texParameteri(y,a.TEXTURE_MIN_FILTER,a.LINEAR),a.texParameteri(y,a.TEXTURE_MAG_FILTER,a.LINEAR),a.activeTexture(a.TEXTURE0)),a.texParameteri(y,a.TEXTURE_WRAP_S,a.CLAMP_TO_EDGE),a.texParameteri(y,a.TEXTURE_WRAP_T,a.CLAMP_TO_EDGE),a.texParameteri(y,a.TEXTURE_MIN_FILTER,
+a.LINEAR),a.texParameteri(y,a.TEXTURE_MAG_FILTER,a.LINEAR)):(c.vertPosLocation=a.getAttribLocation(c,"a_vertCoord"),a.enableVertexAttribArray(c.vertPosLocation),Fa||(Fa=a.createBuffer()),Y||(Y=a.createBuffer()),na||(na=a.createBuffer()),a.bindBuffer(a.ARRAY_BUFFER,Y),a.bufferData(a.ARRAY_BUFFER,new Float32Array([0,0,1,0,1,1,0,1]),a.STATIC_DRAW),a.bindBuffer(a.ELEMENT_ARRAY_BUFFER,na),a.bufferData(a.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3]),a.STATIC_DRAW),c.perspUniform=a.getUniformLocation(c,
+"u_perspMatrix"),c.cubeUniform=a.getUniformLocation(c,"u_cubeMatrix"),c.level=-1,c.currentNodes=[],c.nodeCache=[],c.nodeCacheTimestamp=0);H=a.getError();if(0!==H)throw console.log("Error: Something went wrong with WebGL!",H),{type:"webgl error"};d()}};this.destroy=function(){K!==p&&(A!==p&&K.contains(A)&&K.removeChild(A),R!==p&&K.contains(R)&&K.removeChild(R));if(a){var c=a.getExtension("WEBGL_lose_context");c&&c.loseContext()}};this.resize=function(){var g=E.devicePixelRatio||1;A.width=A.clientWidth*
+g;A.height=A.clientHeight*g;a&&(1286==a.getError()&&Ea(),a.viewport(0,0,a.drawingBufferWidth,a.drawingBufferHeight),"multires"!=z&&a.uniform1f(c.aspectRatio,A.clientWidth/A.clientHeight))};this.resize();this.setPose=function(a,c){ga=[a,c]};this.render=function(g,e,k,s){var l,h=0;s===p&&(s={});s.roll&&(h=s.roll);if(ga!==p){l=ga[0];var d=ga[1],u=g,x=e,t=Math.cos(d)*Math.sin(g)*Math.sin(l)+Math.cos(g)*(Math.cos(l)*Math.cos(e)+Math.sin(d)*Math.sin(l)*Math.sin(e)),E=-Math.sin(g)*Math.sin(d)+Math.cos(g)*
+Math.cos(d)*Math.sin(e);g=Math.cos(d)*Math.cos(l)*Math.sin(g)+Math.cos(g)*(-Math.cos(e)*Math.sin(l)+Math.cos(l)*Math.sin(d)*Math.sin(e));g=Math.asin(Math.max(Math.min(g,1),-1));e=Math.atan2(E,t);l=[Math.cos(u)*(Math.sin(d)*Math.sin(l)*Math.cos(x)-Math.cos(l)*Math.sin(x)),Math.cos(u)*Math.cos(d)*Math.cos(x),Math.cos(u)*(Math.cos(l)*Math.sin(d)*Math.cos(x)+Math.sin(x)*Math.sin(l))];d=[-Math.cos(g)*Math.sin(e),Math.cos(g)*Math.cos(e)];d=Math.acos(Math.max(Math.min((l[0]*d[0]+l[1]*d[1])/(Math.sqrt(l[0]*
+l[0]+l[1]*l[1]+l[2]*l[2])*Math.sqrt(d[0]*d[0]+d[1]*d[1])),1),-1));0>l[2]&&(d=2*Math.PI-d);h+=d}if(a||"multires"!=z&&"cubemap"!=z){if("multires"!=z)k=2*Math.atan(Math.tan(0.5*k)/(a.drawingBufferWidth/a.drawingBufferHeight)),k=1/Math.tan(0.5*k),a.uniform1f(c.psi,e),a.uniform1f(c.theta,g),a.uniform1f(c.rot,h),a.uniform1f(c.f,k),!0===F&&"equirectangular"==z&&(a.bindTexture(a.TEXTURE_2D,c.texture),a.texImage2D(a.TEXTURE_2D,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,m)),a.drawArrays(a.TRIANGLES,0,6);else{l=a.drawingBufferWidth/
+a.drawingBufferHeight;d=2*Math.atan(Math.tan(k/2)*a.drawingBufferHeight/a.drawingBufferWidth);d=1/Math.tan(d/2);l=[d/l,0,0,0,0,d,0,0,0,0,100.1/-99.9,20/-99.9,0,0,-1,0];for(d=1;d<m.maxLevel&&a.drawingBufferWidth>m.tileResolution*Math.pow(2,d-1)*Math.tan(k/2)*0.707;)d++;c.level=d;d=[1,0,0,0,1,0,0,0,1];d=ua(d,-h,"z");d=ua(d,-g,"x");d=ua(d,e,"y");d=[d[0],d[1],d[2],0,d[3],d[4],d[5],0,d[6],d[7],d[8],0,0,0,0,1];a.uniformMatrix4fv(c.perspUniform,!1,new Float32Array(ma(l)));a.uniformMatrix4fv(c.cubeUniform,
+!1,new Float32Array(ma(d)));h=[l[0]*d[0],l[0]*d[1],l[0]*d[2],0,l[5]*d[4],l[5]*d[5],l[5]*d[6],0,l[10]*d[8],l[10]*d[9],l[10]*d[10],l[11],-d[8],-d[9],-d[10],0];c.nodeCache.sort(ja);if(200<c.nodeCache.length&&c.nodeCache.length>c.currentNodes.length+50)for(l=c.nodeCache.splice(200,c.nodeCache.length-200),d=0;d<l.length;d++)a.deleteTexture(l[d].texture);c.currentNodes=[];d="fbudlr".split("");for(l=0;6>l;l++)u=new ka(wa[l],d[l],1,0,0,m.fullpath),Ja(h,u,g,e,k);c.currentNodes.sort(Q);for(g=S.length-1;0<=
+g;g--)-1===c.currentNodes.indexOf(S[g].node)&&(S[g].node.textureLoad=!1,S.splice(g,1));if(0===S.length)for(g=0;g<c.currentNodes.length;g++)if(e=c.currentNodes[g],!e.texture&&!e.textureLoad){e.textureLoad=!0;setTimeout(Ka,0,e);break}if(!c.drawInProgress){c.drawInProgress=!0;a.clear(a.COLOR_BUFFER_BIT);for(g=0;g<c.currentNodes.length;g++)1<c.currentNodes[g].textureLoaded&&(a.bindBuffer(a.ARRAY_BUFFER,Fa),a.bufferData(a.ARRAY_BUFFER,new Float32Array(c.currentNodes[g].vertices),a.STATIC_DRAW),a.vertexAttribPointer(c.vertPosLocation,
+3,a.FLOAT,!1,0,0),a.bindBuffer(a.ARRAY_BUFFER,Y),a.vertexAttribPointer(c.texCoordLocation,2,a.FLOAT,!1,0,0),a.bindTexture(a.TEXTURE_2D,c.currentNodes[g].texture),a.drawElements(a.TRIANGLES,6,a.UNSIGNED_SHORT,0));c.drawInProgress=!1}}if(s.returnImage!==p)return A.toDataURL("image/png")}else for(l=$/2,s={f:"translate3d(-"+(l+2)+"px, -"+(l+2)+"px, -"+l+"px)",b:"translate3d("+(l+2)+"px, -"+(l+2)+"px, "+l+"px) rotateX(180deg) rotateZ(180deg)",u:"translate3d(-"+(l+2)+"px, -"+l+"px, "+(l+2)+"px) rotateX(270deg)",
+d:"translate3d(-"+(l+2)+"px, "+l+"px, -"+(l+2)+"px) rotateX(90deg)",l:"translate3d(-"+l+"px, -"+(l+2)+"px, "+(l+2)+"px) rotateX(180deg) rotateY(90deg) rotateZ(180deg)",r:"translate3d("+l+"px, -"+(l+2)+"px, -"+(l+2)+"px) rotateY(270deg)"},k=1/Math.tan(k/2),k=k*A.clientWidth/2+"px",e="perspective("+k+") translateZ("+k+") rotateX("+g+"rad) rotateY("+e+"rad) ",k=Object.keys(s),g=0;6>g;g++)if(h=R.querySelector(".pnlm-"+k[g]+"face"))h.style.webkitTransform=e+s[k[g]],h.style.transform=e+s[k[g]]};this.isLoading=
+function(){if(a&&"multires"==z)for(var g=0;g<c.currentNodes.length;g++)if(!c.currentNodes[g].textureLoaded)return!0;return!1};this.getCanvas=function(){return A};var S=[],La=function(){function c(){var d=this;this.texture=this.callback=null;this.image=new Image;this.image.crossOrigin=l?l:"anonymous";var e=function(){if(0<d.image.width&&0<d.image.height){var c=d.image;a.bindTexture(a.TEXTURE_2D,d.texture);a.texImage2D(a.TEXTURE_2D,0,a.RGB,a.RGB,a.UNSIGNED_BYTE,c);a.texParameteri(a.TEXTURE_2D,a.TEXTURE_MAG_FILTER,
+a.LINEAR);a.texParameteri(a.TEXTURE_2D,a.TEXTURE_MIN_FILTER,a.LINEAR);a.texParameteri(a.TEXTURE_2D,a.TEXTURE_WRAP_S,a.CLAMP_TO_EDGE);a.texParameteri(a.TEXTURE_2D,a.TEXTURE_WRAP_T,a.CLAMP_TO_EDGE);a.bindTexture(a.TEXTURE_2D,null);d.callback(d.texture,!0)}else d.callback(d.texture,!1);S.length?(c=S.shift(),d.loadTexture(c.src,c.texture,c.callback)):k[g++]=d};this.image.addEventListener("load",e);this.image.addEventListener("error",e)}function e(a,c,e,g){this.node=a;this.src=c;this.texture=e;this.callback=
+g}var g=4,k={},l;c.prototype.loadTexture=function(a,c,e){this.texture=c;this.callback=e;this.image.src=a};for(var h=0;h<g;h++)k[h]=new c;return function(c,h,m,p){l=p;p=a.createTexture();g?k[--g].loadTexture(h,p,m):S.push(new e(c,h,p,m));return p}}()}var s="attribute vec2 a_texCoord;varying vec2 v_texCoord;void main() {gl_Position = vec4(a_texCoord, 0.0, 1.0);v_texCoord = a_texCoord;}",k="attribute vec3 a_vertCoord;attribute vec2 a_texCoord;uniform mat4 u_cubeMatrix;uniform mat4 u_perspMatrix;varying mediump vec2 v_texCoord;void main(void) {gl_Position = u_perspMatrix * u_cubeMatrix * vec4(a_vertCoord, 1.0);v_texCoord = a_texCoord;}",
+oa="precision highp float;\nuniform float u_aspectRatio;\nuniform float u_psi;\nuniform float u_theta;\nuniform float u_f;\nuniform float u_h;\nuniform float u_v;\nuniform float u_vo;\nuniform float u_rot;\nconst float PI = 3.14159265358979323846264;\nuniform sampler2D u_image0;\nuniform sampler2D u_image1;\nuniform bool u_splitImage;\nuniform samplerCube u_imageCube;\nvarying vec2 v_texCoord;\nuniform vec4 u_backgroundColor;\nvoid main() {\nfloat x = v_texCoord.x * u_aspectRatio;\nfloat y = v_texCoord.y;\nfloat sinrot = sin(u_rot);\nfloat cosrot = cos(u_rot);\nfloat rot_x = x * cosrot - y * sinrot;\nfloat rot_y = x * sinrot + y * cosrot;\nfloat sintheta = sin(u_theta);\nfloat costheta = cos(u_theta);\nfloat a = u_f * costheta - rot_y * sintheta;\nfloat root = sqrt(rot_x * rot_x + a * a);\nfloat lambda = atan(rot_x / root, a / root) + u_psi;\nfloat phi = atan((rot_y * costheta + u_f * sintheta) / root);",
+qa=oa+"float cosphi = cos(phi);\ngl_FragColor = textureCube(u_imageCube, vec3(cosphi*sin(lambda), sin(phi), cosphi*cos(lambda)));\n}",pa=oa+"lambda = mod(lambda + PI, PI * 2.0) - PI;\nvec2 coord = vec2(lambda / PI, phi / (PI / 2.0));\nif(coord.x < -u_h || coord.x > u_h || coord.y < -u_v + u_vo || coord.y > u_v + u_vo)\ngl_FragColor = u_backgroundColor;\nelse {\nif(u_splitImage) {\nif(coord.x < 0.0)\ngl_FragColor = texture2D(u_image0, vec2((coord.x + u_h) / u_h, (-coord.y + u_v + u_vo) / (u_v * 2.0)));\nelse\ngl_FragColor = texture2D(u_image1, vec2((coord.x + u_h) / u_h - 1.0, (-coord.y + u_v + u_vo) / (u_v * 2.0)));\n} else {\ngl_FragColor = texture2D(u_image0, vec2((coord.x + u_h) / (u_h * 2.0), (-coord.y + u_v + u_vo) / (u_v * 2.0)));\n}\n}\n}",
+bb="varying mediump vec2 v_texCoord;uniform sampler2D u_sampler;void main(void) {gl_FragColor = texture2D(u_sampler, v_texCoord);}";return{renderer:function(g,k,p,s){return new Ba(g,k,p,s)}}}(window,document);
+window.pannellum=function(E,g,p){function Ba(s,k){function oa(){var a=g.createElement("div");a.innerHTML="\x3c!--[if lte IE 9]><i></i><![endif]--\x3e";if(1==a.getElementsByTagName("i").length)K();else{ra=b.hfov;Ga=b.pitch;var f;if("cubemap"==b.type){P=[];for(a=0;6>a;a++)P.push(new Image),P[a].crossOrigin=b.crossOrigin;q.load.lbox.style.display="block";q.load.lbar.style.display="none"}else if("multires"==b.type)a=JSON.parse(JSON.stringify(b.multiRes)),b.basePath&&b.multiRes.basePath&&!/^(?:[a-z]+:)?\/\//i.test(b.multiRes.basePath)?
+a.basePath=b.basePath+b.multiRes.basePath:b.multiRes.basePath?a.basePath=b.multiRes.basePath:b.basePath&&(a.basePath=b.basePath),P=a;else if(!0===b.dynamic)P=b.panorama;else{if(b.panorama===p){K(b.strings.noPanoramaError);return}P=new Image}if("cubemap"==b.type)for(var n=6,c=function(){n--;0===n&&pa()},d=function(a){var ea=g.createElement("a");ea.href=a.target.src;ea.textContent=ea.href;K(b.strings.fileAccessError.replace("%s",ea.outerHTML))},a=0;a<P.length;a++)f=b.cubeMap[a],"null"==f?(console.log("Will use background instead of missing cubemap face "+
+a),c()):(b.basePath&&!qa(f)&&(f=b.basePath+f),P[a].onload=c,P[a].onerror=d,P[a].src=I(f));else if("multires"==b.type)pa();else if(f="",b.basePath&&(f=b.basePath),!0!==b.dynamic){f=qa(b.panorama)?b.panorama:f+b.panorama;P.onload=function(){E.URL.revokeObjectURL(this.src);pa()};var e=new XMLHttpRequest;e.onloadend=function(){if(200!=e.status){var a=g.createElement("a");a.href=f;a.textContent=a.href;K(b.strings.fileAccessError.replace("%s",a.outerHTML))}Ba(this.response);q.load.msg.innerHTML=""};e.onprogress=
+function(a){if(a.lengthComputable){q.load.lbarFill.style.width=a.loaded/a.total*100+"%";var b,ea;1E6<a.total?(b="MB",ea=(a.loaded/1E6).toFixed(2),a=(a.total/1E6).toFixed(2)):1E3<a.total?(b="kB",ea=(a.loaded/1E3).toFixed(1),a=(a.total/1E3).toFixed(1)):(b="B",ea=a.loaded,a=a.total);q.load.msg.innerHTML=ea+" / "+a+" "+b}else q.load.lbox.style.display="block",q.load.lbar.style.display="none"};try{e.open("GET",f,!0)}catch(h){K(b.strings.malformedURLError)}e.responseType="blob";e.setRequestHeader("Accept",
+"image/*,*/*;q=0.9");e.withCredentials="use-credentials"===b.crossOrigin;e.send()}b.draggable&&J.classList.add("pnlm-grab");J.classList.remove("pnlm-grabbing");Ma=!0===b.dynamicUpdate;b.dynamic&&Ma&&(P=b.panorama,pa())}}function qa(a){return/^(?:[a-z]+:)?\/\//i.test(a)||"/"==a[0]||"blob:"==a.slice(0,5)}function pa(){C||(C=new libpannellum.renderer(M));Sa||(Sa=!0,W.addEventListener("mousedown",ka,!1),g.addEventListener("mousemove",ua,!1),g.addEventListener("mouseup",ma,!1),b.mouseZoom&&(J.addEventListener("mousewheel",
+U,!1),J.addEventListener("DOMMouseScroll",U,!1)),b.doubleClickZoom&&W.addEventListener("dblclick",Ja,!1),s.addEventListener("mozfullscreenchange",d,!1),s.addEventListener("webkitfullscreenchange",d,!1),s.addEventListener("msfullscreenchange",d,!1),s.addEventListener("fullscreenchange",d,!1),E.addEventListener("resize",z,!1),E.addEventListener("orientationchange",z,!1),b.disableKeyboardCtrl||(s.addEventListener("keydown",V,!1),s.addEventListener("keyup",R,!1),s.addEventListener("blur",$,!1)),g.addEventListener("mouseleave",
+ma,!1),""===g.documentElement.style.pointerAction&&""===g.documentElement.style.touchAction?(W.addEventListener("pointerdown",A,!1),W.addEventListener("pointermove",c,!1),W.addEventListener("pointerup",a,!1),W.addEventListener("pointerleave",a,!1)):(W.addEventListener("touchstart",Ka,!1),W.addEventListener("touchmove",la,!1),W.addEventListener("touchend",Ea,!1)),E.navigator.pointerEnabled&&(s.style.touchAction="none"));va();x(b.hfov);setTimeout(function(){},500)}function Ba(a){var f=new FileReader;
+f.addEventListener("loadend",function(){var n=f.result;if(navigator.userAgent.toLowerCase().match(/(iphone|ipod|ipad).* os 8_/)){var c=n.indexOf("\u00ff\u00c2");(0>c||65536<c)&&K(b.strings.iOS8WebGLError)}c=n.indexOf("<x:xmpmeta");if(-1<c&&!0!==b.ignoreGPanoXMP){var d=n.substring(c,n.indexOf("</x:xmpmeta>")+12),e=function(a){var b;0<=d.indexOf(a+'="')?(b=d.substring(d.indexOf(a+'="')+a.length+2),b=b.substring(0,b.indexOf('"'))):0<=d.indexOf(a+">")&&(b=d.substring(d.indexOf(a+">")+a.length+1),b=b.substring(0,
+b.indexOf("<")));return b!==p?Number(b):null},n=e("GPano:FullPanoWidthPixels"),c=e("GPano:CroppedAreaImageWidthPixels"),g=e("GPano:FullPanoHeightPixels"),h=e("GPano:CroppedAreaImageHeightPixels"),l=e("GPano:CroppedAreaTopPixels"),k=e("GPano:PoseHeadingDegrees"),m=e("GPano:PosePitchDegrees"),e=e("GPano:PoseRollDegrees");null!==n&&null!==c&&null!==g&&null!==h&&null!==l&&(0>aa.indexOf("haov")&&(b.haov=c/n*360),0>aa.indexOf("vaov")&&(b.vaov=h/g*180),0>aa.indexOf("vOffset")&&(b.vOffset=-180*((l+h/2)/g-
+0.5)),null!==k&&0>aa.indexOf("northOffset")&&(b.northOffset=k,!1!==b.compass&&(b.compass=!0)),null!==m&&null!==e&&(0>aa.indexOf("horizonPitch")&&(b.horizonPitch=m),0>aa.indexOf("horizonRoll")&&(b.horizonRoll=e)))}P.src=E.URL.createObjectURL(a)});f.readAsBinaryString!==p?f.readAsBinaryString(a):f.readAsText(a)}function K(a){a===p&&(a=b.strings.genericWebGLError);q.errorMsg.innerHTML="<p>"+a+"</p>";v.load.style.display="none";q.load.box.style.display="none";q.errorMsg.style.display="table";Na=!0;G=
+p;M.style.display="none";B("error",a)}function ja(a){var b=Q(a);fa.style.left=b.x+"px";fa.style.top=b.y+"px";clearTimeout(ja.t1);clearTimeout(ja.t2);fa.style.display="block";fa.style.opacity=1;ja.t1=setTimeout(function(){fa.style.opacity=0},2E3);ja.t2=setTimeout(function(){fa.style.display="none"},2500);a.preventDefault()}function Q(a){var b=s.getBoundingClientRect(),n={};n.x=(a.clientX||a.pageX)-b.left;n.y=(a.clientY||a.pageY)-b.top;return n}function ka(a){a.preventDefault();s.focus();if(G&&b.draggable){var f=
+Q(a);if(b.hotSpotDebug){var n=ta(a);console.log("Pitch: "+n[0]+", Yaw: "+n[1]+", Center Pitch: "+b.pitch+", Center Yaw: "+b.yaw+", HFOV: "+b.hfov)}t();Da();b.roll=0;w.hfov=0;ha=!0;N=Date.now();xa=f.x;ya=f.y;Oa=b.yaw;Pa=b.pitch;J.classList.add("pnlm-grabbing");J.classList.remove("pnlm-grab");B("mousedown",a);F()}}function Ja(a){b.minHfov===b.hfov?da.setHfov(ra,1E3):(a=ta(a),da.lookAt(a[0],a[1],b.minHfov,1E3))}function ta(a){var f=Q(a);a=C.getCanvas();var n=a.clientWidth,c=a.clientHeight;a=f.x/n*2-
+1;var c=(1-f.y/c*2)*c/n,e=1/Math.tan(b.hfov*Math.PI/360),d=Math.sin(b.pitch*Math.PI/180),g=Math.cos(b.pitch*Math.PI/180),f=e*g-c*d,n=Math.sqrt(a*a+f*f),c=180*Math.atan((c*g+e*d)/n)/Math.PI;a=180*Math.atan2(a/n,f/n)/Math.PI+b.yaw;-180>a&&(a+=360);180<a&&(a-=360);return[c,a]}function ua(a){if(ha&&G){N=Date.now();var f=C.getCanvas(),n=f.clientWidth,f=f.clientHeight;a=Q(a);var c=180*(Math.atan(xa/n*2-1)-Math.atan(a.x/n*2-1))/Math.PI*b.hfov/90+Oa;w.yaw=(c-b.yaw)%360*0.2;b.yaw=c;n=360*Math.atan(Math.tan(b.hfov/
+360*Math.PI)*f/n)/Math.PI;n=180*(Math.atan(a.y/f*2-1)-Math.atan(ya/f*2-1))/Math.PI*n/90+Pa;w.pitch=0.2*(n-b.pitch);b.pitch=n}}function ma(a){ha&&(ha=!1,15<Date.now()-N&&(w.pitch=w.yaw=0),J.classList.add("pnlm-grab"),J.classList.remove("pnlm-grabbing"),N=Date.now(),B("mouseup",a))}function Ka(a){if(G&&b.draggable){t();Da();b.roll=0;w.hfov=0;var f=Q(a.targetTouches[0]);xa=f.x;ya=f.y;if(2==a.targetTouches.length){var n=Q(a.targetTouches[1]);xa+=0.5*(n.x-f.x);ya+=0.5*(n.y-f.y);Ha=Math.sqrt((f.x-n.x)*
+(f.x-n.x)+(f.y-n.y)*(f.y-n.y))}ha=!0;N=Date.now();Oa=b.yaw;Pa=b.pitch;B("touchstart",a);F()}}function la(a){if(b.draggable&&(a.preventDefault(),G&&(N=Date.now()),ha&&G)){var f=Q(a.targetTouches[0]),n=f.x,c=f.y;2==a.targetTouches.length&&-1!=Ha&&(a=Q(a.targetTouches[1]),n+=0.5*(a.x-f.x),c+=0.5*(a.y-f.y),f=Math.sqrt((f.x-a.x)*(f.x-a.x)+(f.y-a.y)*(f.y-a.y)),x(b.hfov+0.1*(Ha-f)),Ha=f);f=b.hfov/360*b.touchPanSpeedCoeffFactor;n=(xa-n)*f+Oa;w.yaw=(n-b.yaw)%360*0.2;b.yaw=n;c=(c-ya)*f+Pa;w.pitch=0.2*(c-b.pitch);
+b.pitch=c}}function Ea(){ha=!1;150<Date.now()-N&&(w.pitch=w.yaw=0);Ha=-1;N=Date.now();B("touchend",event)}function A(a){"touch"==a.pointerType&&G&&b.draggable&&(ia.push(a.pointerId),za.push({clientX:a.clientX,clientY:a.clientY}),a.targetTouches=za,Ka(a),a.preventDefault())}function c(a){if("touch"==a.pointerType&&b.draggable)for(var f=0;f<ia.length;f++)if(a.pointerId==ia[f]){za[f].clientX=a.clientX;za[f].clientY=a.clientY;a.targetTouches=za;la(a);a.preventDefault();break}}function a(a){if("touch"==
+a.pointerType){for(var b=!1,n=0;n<ia.length;n++)a.pointerId==ia[n]&&(ia[n]=p),ia[n]&&(b=!0);b||(ia=[],za=[],Ea());a.preventDefault()}}function U(a){G&&("fullscreenonly"!=b.mouseZoom||Aa)&&(a.preventDefault(),t(),N=Date.now(),a.wheelDeltaY?(x(b.hfov-0.05*a.wheelDeltaY),w.hfov=0>a.wheelDelta?1:-1):a.wheelDelta?(x(b.hfov-0.05*a.wheelDelta),w.hfov=0>a.wheelDelta?1:-1):a.detail&&(x(b.hfov+1.5*a.detail),w.hfov=0<a.detail?1:-1),F())}function V(a){t();N=Date.now();Da();b.roll=0;var f=a.which||a.keycode;0>
+b.capturedKeyNumbers.indexOf(f)||(a.preventDefault(),27==f?Aa&&h():wa(f,!0))}function $(){for(var a=0;10>a;a++)r[a]=!1}function R(a){var f=a.which||a.keycode;0>b.capturedKeyNumbers.indexOf(f)||(a.preventDefault(),wa(f,!1))}function wa(a,b){var n=!1;switch(a){case 109:case 189:case 17:case 173:r[0]!=b&&(n=!0);r[0]=b;break;case 107:case 187:case 16:case 61:r[1]!=b&&(n=!0);r[1]=b;break;case 38:r[2]!=b&&(n=!0);r[2]=b;break;case 87:r[6]!=b&&(n=!0);r[6]=b;break;case 40:r[3]!=b&&(n=!0);r[3]=b;break;case 83:r[7]!=
+b&&(n=!0);r[7]=b;break;case 37:r[4]!=b&&(n=!0);r[4]=b;break;case 65:r[8]!=b&&(n=!0);r[8]=b;break;case 39:r[5]!=b&&(n=!0);r[5]=b;break;case 68:r[9]!=b&&(n=!0),r[9]=b}n&&b&&(ba="undefined"!==typeof performance&&performance.now()?performance.now():Date.now(),F())}function ga(){if(G){var a=!1,f=b.pitch,n=b.yaw,c=b.hfov,e;e="undefined"!==typeof performance&&performance.now()?performance.now():Date.now();ba===p&&(ba=e);var d=(e-ba)*b.hfov/1700,d=Math.min(d,1);r[0]&&!0===b.keyboardZoom&&(x(b.hfov+(0.8*w.hfov+
+0.5)*d),a=!0);r[1]&&!0===b.keyboardZoom&&(x(b.hfov+(0.8*w.hfov-0.2)*d),a=!0);if(r[2]||r[6])b.pitch+=(0.8*w.pitch+0.2)*d,a=!0;if(r[3]||r[7])b.pitch+=(0.8*w.pitch-0.2)*d,a=!0;if(r[4]||r[8])b.yaw+=(0.8*w.yaw-0.2)*d,a=!0;if(r[5]||r[9])b.yaw+=(0.8*w.yaw+0.2)*d,a=!0;a&&(N=Date.now());if(b.autoRotate){if(0.001<e-ba){var a=(e-ba)/1E3,g=(w.yaw/a*d-0.2*b.autoRotate)*a,g=(0<-b.autoRotate?1:-1)*Math.min(Math.abs(b.autoRotate*a),Math.abs(g));b.yaw+=g}b.autoRotateStopDelay&&(b.autoRotateStopDelay-=e-ba,0>=b.autoRotateStopDelay&&
+(b.autoRotateStopDelay=!1,Z=b.autoRotate,b.autoRotate=0))}O.pitch&&(m("pitch"),f=b.pitch);O.yaw&&(m("yaw"),n=b.yaw);O.hfov&&(m("hfov"),c=b.hfov);0<d&&!b.autoRotate&&(a=1-b.friction,r[4]||r[5]||r[8]||r[9]||O.yaw||(b.yaw+=w.yaw*d*a),r[2]||r[3]||r[6]||r[7]||O.pitch||(b.pitch+=w.pitch*d*a),r[0]||r[1]||O.hfov||x(b.hfov+w.hfov*d*a));ba=e;0<d&&(w.yaw=0.8*w.yaw+(b.yaw-n)/d*0.2,w.pitch=0.8*w.pitch+(b.pitch-f)/d*0.2,w.hfov=0.8*w.hfov+(b.hfov-c)/d*0.2,f=b.autoRotate?Math.abs(b.autoRotate):5,w.yaw=Math.min(f,
+Math.max(w.yaw,-f)),w.pitch=Math.min(f,Math.max(w.pitch,-f)),w.hfov=Math.min(f,Math.max(w.hfov,-f)));r[0]&&r[1]&&(w.hfov=0);(r[2]||r[6])&&(r[3]||r[7])&&(w.pitch=0);(r[4]||r[8])&&(r[5]||r[9])&&(w.yaw=0)}}function m(a){var f=O[a],n=Math.min(1,Math.max((Date.now()-f.startTime)/1E3/(f.duration/1E3),0)),n=f.startPosition+b.animationTimingFunction(n)*(f.endPosition-f.startPosition);if(f.endPosition>f.startPosition&&n>=f.endPosition||f.endPosition<f.startPosition&&n<=f.endPosition||f.endPosition===f.startPosition)n=
+f.endPosition,w[a]=0,delete O[a];b[a]=n}function z(){d("resize")}function F(){Ta||(Ta=!0,ca())}function ca(){if(!Za)if(Fa(),Qa&&clearTimeout(Qa),ha||!0===X)requestAnimationFrame(ca);else if(r[0]||r[1]||r[2]||r[3]||r[4]||r[5]||r[6]||r[7]||r[8]||r[9]||b.autoRotate||O.pitch||O.yaw||O.hfov||0.01<Math.abs(w.yaw)||0.01<Math.abs(w.pitch)||0.01<Math.abs(w.hfov))ga(),0<=b.autoRotateInactivityDelay&&Z&&Date.now()-N>b.autoRotateInactivityDelay&&!b.autoRotate&&(b.autoRotate=Z,da.lookAt(Ga,p,ra,3E3)),requestAnimationFrame(ca);
+else if(C&&(C.isLoading()||!0===b.dynamic&&Ma))requestAnimationFrame(ca);else{B("animatefinished",{pitch:da.getPitch(),yaw:da.getYaw(),hfov:da.getHfov()});Ta=!1;ba=p;var a=b.autoRotateInactivityDelay-(Date.now()-N);0<a?Qa=setTimeout(function(){b.autoRotate=Z;da.lookAt(Ga,p,ra,3E3);F()},a):0<=b.autoRotateInactivityDelay&&Z&&(b.autoRotate=Z,da.lookAt(Ga,p,ra,3E3),F())}}function Fa(){var a;if(G){var f=C.getCanvas();!1!==b.autoRotate&&(360<b.yaw?b.yaw-=360:-360>b.yaw&&(b.yaw+=360));a=b.yaw;var n=0;if(b.avoidShowingBackground){var c=
+b.hfov/2,d=180*Math.atan2(Math.tan(c/180*Math.PI),f.width/f.height)/Math.PI;b.vaov>b.haov?Math.min(Math.cos((b.pitch-c)/180*Math.PI),Math.cos((b.pitch+c)/180*Math.PI)):n=c*(1-Math.min(Math.cos((b.pitch-d)/180*Math.PI),Math.cos((b.pitch+d)/180*Math.PI)))}var c=b.maxYaw-b.minYaw,d=-180,e=180;360>c&&(d=b.minYaw+b.hfov/2+n,e=b.maxYaw-b.hfov/2-n,c<b.hfov&&(d=e=(d+e)/2),b.yaw=Math.max(d,Math.min(e,b.yaw)));!1===b.autoRotate&&(360<b.yaw?b.yaw-=360:-360>b.yaw&&(b.yaw+=360));!1!==b.autoRotate&&a!=b.yaw&&ba!==
+p&&(b.autoRotate*=-1);a=2*Math.atan(Math.tan(b.hfov/180*Math.PI*0.5)/(f.width/f.height))/Math.PI*180;f=b.minPitch+a/2;n=b.maxPitch-a/2;b.maxPitch-b.minPitch<a&&(f=n=(f+n)/2);isNaN(f)&&(f=-90);isNaN(n)&&(n=90);b.pitch=Math.max(f,Math.min(n,b.pitch));C.render(b.pitch*Math.PI/180,b.yaw*Math.PI/180,b.hfov*Math.PI/180,{roll:b.roll*Math.PI/180});b.hotSpots.forEach(Ca);b.compass&&(Ia.style.transform="rotate("+(-b.yaw-b.northOffset)+"deg)",Ia.style.webkitTransform="rotate("+(-b.yaw-b.northOffset)+"deg)")}}
+function Y(a,b,c,d){this.w=a;this.x=b;this.y=c;this.z=d}function na(a){var f;f=a.alpha;var c=a.beta;a=a.gamma;c=[c?c*Math.PI/180/2:0,a?a*Math.PI/180/2:0,f?f*Math.PI/180/2:0];f=[Math.cos(c[0]),Math.cos(c[1]),Math.cos(c[2])];c=[Math.sin(c[0]),Math.sin(c[1]),Math.sin(c[2])];f=new Y(f[0]*f[1]*f[2]-c[0]*c[1]*c[2],c[0]*f[1]*f[2]-f[0]*c[1]*c[2],f[0]*c[1]*f[2]+c[0]*f[1]*c[2],f[0]*f[1]*c[2]+c[0]*c[1]*f[2]);f=f.multiply(new Y(Math.sqrt(0.5),-Math.sqrt(0.5),0,0));c=E.orientation?-E.orientation*Math.PI/180/2:
+0;f=f.multiply(new Y(Math.cos(c),0,-Math.sin(c),0)).toEulerAngles();"number"==typeof X&&10>X?X+=1:10===X?($a=f[2]/Math.PI*180+b.yaw,X=!0,requestAnimationFrame(ca)):(b.pitch=f[0]/Math.PI*180,b.roll=-f[1]/Math.PI*180,b.yaw=-f[2]/Math.PI*180+$a)}function va(){try{var a={};b.horizonPitch!==p&&(a.horizonPitch=b.horizonPitch*Math.PI/180);b.horizonRoll!==p&&(a.horizonRoll=b.horizonRoll*Math.PI/180);b.backgroundColor!==p&&(a.backgroundColor=b.backgroundColor);C.init(P,b.type,b.dynamic,b.haov*Math.PI/180,
+b.vaov*Math.PI/180,b.vOffset*Math.PI/180,S,a);!0!==b.dynamic&&(P=p)}catch(f){if("webgl error"==f.type||"no webgl"==f.type)K();else if("webgl size error"==f.type)K(b.strings.textureSizeError.replace("%s",f.width).replace("%s",f.maxWidth));else throw K(b.strings.unknownError),f;}}function S(){if(b.sceneFadeDuration&&C.fadeImg!==p){C.fadeImg.style.opacity=0;var a=C.fadeImg;delete C.fadeImg;setTimeout(function(){M.removeChild(a);B("scenechangefadedone")},b.sceneFadeDuration)}Ia.style.display=b.compass?
+"inline":"none";L();q.load.box.style.display="none";sa!==p&&(M.removeChild(sa),sa=p);G=!0;B("load");F()}function La(a){a.pitch=Number(a.pitch)||0;a.yaw=Number(a.yaw)||0;var f=g.createElement("div");f.className="pnlm-hotspot-base";f.className=a.cssClass?f.className+(" "+a.cssClass):f.className+(" pnlm-hotspot pnlm-sprite pnlm-"+D(a.type));var c=g.createElement("span");a.text&&(c.innerHTML=D(a.text));var d;if(a.video){d=g.createElement("video");var e=a.video;b.basePath&&!qa(e)&&(e=b.basePath+e);d.src=
+I(e);d.controls=!0;d.style.width=a.width+"px";M.appendChild(f);c.appendChild(d)}else if(a.image){e=a.image;b.basePath&&!qa(e)&&(e=b.basePath+e);d=g.createElement("a");d.href=I(a.URL?a.URL:e,!0);d.target="_blank";c.appendChild(d);var h=g.createElement("img");h.src=I(e);h.style.width=a.width+"px";h.style.paddingTop="5px";M.appendChild(f);d.appendChild(h);c.style.maxWidth="initial"}else if(a.URL){d=g.createElement("a");d.href=I(a.URL,!0);if(a.attributes)for(e in a.attributes)d.setAttribute(e,a.attributes[e]);
+else d.target="_blank";M.appendChild(d);f.className+=" pnlm-pointer";c.className+=" pnlm-pointer";d.appendChild(f)}else a.sceneId&&(f.onclick=f.ontouchend=function(){f.clicked||(f.clicked=!0,y(a.sceneId,a.targetPitch,a.targetYaw,a.targetHfov));return!1},f.className+=" pnlm-pointer",c.className+=" pnlm-pointer"),M.appendChild(f);if(a.createTooltipFunc)a.createTooltipFunc(f,a.createTooltipArgs);else if(a.text||a.video||a.image)f.classList.add("pnlm-tooltip"),f.appendChild(c),c.style.width=c.scrollWidth-
+20+"px",c.style.marginLeft=-(c.scrollWidth-f.offsetWidth)/2+"px",c.style.marginTop=-c.scrollHeight-12+"px";a.clickHandlerFunc&&(f.addEventListener("click",function(b){a.clickHandlerFunc(b,a.clickHandlerArgs)},"false"),f.className+=" pnlm-pointer",c.className+=" pnlm-pointer");a.div=f}function L(){Ua||(b.hotSpots?(b.hotSpots=b.hotSpots.sort(function(a,b){return a.pitch<b.pitch}),b.hotSpots.forEach(La)):b.hotSpots=[],Ua=!0,b.hotSpots.forEach(Ca))}function e(){var a=b.hotSpots;Ua=!1;delete b.hotSpots;
+if(a)for(var f=0;f<a.length;f++){var c=a[f].div;if(c){for(;c.parentNode&&c.parentNode!=M;)c=c.parentNode;M.removeChild(c)}delete a[f].div}}function Ca(a){var f=Math.sin(a.pitch*Math.PI/180),c=Math.cos(a.pitch*Math.PI/180),d=Math.sin(b.pitch*Math.PI/180),e=Math.cos(b.pitch*Math.PI/180),g=Math.cos((-a.yaw+b.yaw)*Math.PI/180),h=f*d+c*g*e;if(90>=a.yaw&&-90<a.yaw&&0>=h||(90<a.yaw||-90>=a.yaw)&&0>=h)a.div.style.visibility="hidden";else{var l=Math.sin((-a.yaw+b.yaw)*Math.PI/180),k=Math.tan(b.hfov*Math.PI/
+360);a.div.style.visibility="visible";var m=C.getCanvas(),p=m.clientWidth,m=m.clientHeight,f=[-p/k*l*c/h/2,-p/k*(f*e-c*g*d)/h/2],c=Math.sin(b.roll*Math.PI/180),d=Math.cos(b.roll*Math.PI/180),f=[f[0]*d-f[1]*c,f[0]*c+f[1]*d];f[0]+=(p-a.div.offsetWidth)/2;f[1]+=(m-a.div.offsetHeight)/2;p="translate("+f[0]+"px, "+f[1]+"px) translateZ(9999px) rotate("+b.roll+"deg)";a.scale&&(p+=" scale("+ra/b.hfov/h+")");a.div.style.webkitTransform=p;a.div.style.MozTransform=p;a.div.style.transform=p}}function H(a){b=
+{};var f,c,d="haov vaov vOffset northOffset horizonPitch horizonRoll".split(" ");aa=[];for(f in Va)Va.hasOwnProperty(f)&&(b[f]=Va[f]);for(f in k.default)if(k.default.hasOwnProperty(f))if("strings"==f)for(c in k.default.strings)k.default.strings.hasOwnProperty(c)&&(b.strings[c]=D(k.default.strings[c]));else b[f]=k.default[f],0<=d.indexOf(f)&&aa.push(f);if(null!==a&&""!==a&&k.scenes&&k.scenes[a]){var e=k.scenes[a];for(f in e)if(e.hasOwnProperty(f))if("strings"==f)for(c in e.strings)e.strings.hasOwnProperty(c)&&
+(b.strings[c]=D(e.strings[c]));else b[f]=e[f],0<=d.indexOf(f)&&aa.push(f);b.scene=a}for(f in k)if(k.hasOwnProperty(f))if("strings"==f)for(c in k.strings)k.strings.hasOwnProperty(c)&&(b.strings[c]=D(k.strings[c]));else b[f]=k[f],0<=d.indexOf(f)&&aa.push(f)}function l(a){if((a=a?a:!1)&&"preview"in b){var c=b.preview;b.basePath&&!qa(c)&&(c=b.basePath+c);sa=g.createElement("div");sa.className="pnlm-preview-img";sa.style.backgroundImage="url('"+I(c).replace(/"/g,"%22").replace(/'/g,"%27")+"')";M.appendChild(sa)}var c=
+b.title,d=b.author;a&&("previewTitle"in b&&(b.title=b.previewTitle),"previewAuthor"in b&&(b.author=b.previewAuthor));b.hasOwnProperty("title")||(q.title.innerHTML="");b.hasOwnProperty("author")||(q.author.innerHTML="");b.hasOwnProperty("title")||b.hasOwnProperty("author")||(q.container.style.display="none");v.load.innerHTML="<p>"+b.strings.loadButtonLabel+"</p>";q.load.boxp.innerHTML=b.strings.loadingLabel;for(var e in b)if(b.hasOwnProperty(e))switch(e){case "title":q.title.innerHTML=D(b[e]);q.container.style.display=
+"inline";break;case "author":var h=D(b[e]);b.authorURL&&(h=g.createElement("a"),h.href=I(b.authorURL,!0),h.target="_blank",h.innerHTML=D(b[e]),h=h.outerHTML);q.author.innerHTML=b.strings.bylineLabel.replace("%s",h);q.container.style.display="inline";break;case "fallback":h=g.createElement("a");h.href=I(b[e],!0);h.target="_blank";h.textContent="Click here to view this panorama in an alternative viewer.";var k=g.createElement("p");k.textContent="Your browser does not support WebGL.";k.appendChild(g.createElement("br"));
+k.appendChild(h);q.errorMsg.innerHTML="";q.errorMsg.appendChild(k);break;case "hfov":x(Number(b[e]));break;case "autoLoad":!0===b[e]&&C===p&&(q.load.box.style.display="inline",v.load.style.display="none",oa());break;case "showZoomCtrl":v.zoom.style.display=b[e]&&!1!=b.showControls?"block":"none";break;case "showFullscreenCtrl":v.fullscreen.style.display=b[e]&&!1!=b.showControls&&("fullscreen"in g||"mozFullScreen"in g||"webkitIsFullScreen"in g||"msFullscreenElement"in g)?"block":"none";break;case "hotSpotDebug":Wa.style.display=
+b[e]?"block":"none";break;case "showControls":b[e]||(v.orientation.style.display="none",v.zoom.style.display="none",v.fullscreen.style.display="none");break;case "orientationOnByDefault":b[e]&&Ra()}a&&(c?b.title=c:delete b.title,d?b.author=d:delete b.author)}function h(){if(G&&!Na)if(Aa)g.exitFullscreen?g.exitFullscreen():g.mozCancelFullScreen?g.mozCancelFullScreen():g.webkitCancelFullScreen?g.webkitCancelFullScreen():g.msExitFullscreen&&g.msExitFullscreen();else try{s.requestFullscreen?s.requestFullscreen():
+s.mozRequestFullScreen?s.mozRequestFullScreen():s.msRequestFullscreen?s.msRequestFullscreen():s.webkitRequestFullScreen()}catch(a){}}function d(a){g.fullscreenElement||g.fullscreen||g.mozFullScreen||g.webkitIsFullScreen||g.msFullscreenElement?(v.fullscreen.classList.add("pnlm-fullscreen-toggle-button-active"),Aa=!0):(v.fullscreen.classList.remove("pnlm-fullscreen-toggle-button-active"),Aa=!1);"resize"!==a&&B("fullscreenchange",Aa);C.resize();x(b.hfov);F()}function u(a){var c=b.minHfov;"multires"==
+b.type&&C&&!b.multiResMinHfov&&(c=Math.min(c,C.getCanvas().width/(b.multiRes.cubeResolution/90*0.9)));if(c>b.maxHfov)return console.log("HFOV bounds do not make sense (minHfov > maxHfov)."),b.hfov;var d=b.hfov,d=a<c?c:a>b.maxHfov?b.maxHfov:a;b.avoidShowingBackground&&C&&(a=C.getCanvas(),d=Math.min(d,360*Math.atan(Math.tan((b.maxPitch-b.minPitch)/360*Math.PI)/a.height*a.width)/Math.PI));return d}function x(a){b.hfov=u(a);B("zoomchange",b.hfov)}function t(){O={};Z=b.autoRotate?b.autoRotate:Z;b.autoRotate=
+!1}function Ya(){Na&&(q.load.box.style.display="none",q.errorMsg.style.display="none",Na=!1,M.style.display="block",B("errorcleared"));G=!1;v.load.style.display="none";q.load.box.style.display="inline";oa()}function y(a,c,d,h,g){G||(g=!0);G=!1;O={};var m,q;if(b.sceneFadeDuration&&!g&&(m=C.render(b.pitch*Math.PI/180,b.yaw*Math.PI/180,b.hfov*Math.PI/180,{returnImage:!0}),m!==p)){g=new Image;g.className="pnlm-fade-img";g.style.transition="opacity "+b.sceneFadeDuration/1E3+"s";g.style.width="100%";g.style.height=
+"100%";g.onload=function(){y(a,c,d,h,!0)};g.src=m;M.appendChild(g);C.fadeImg=g;return}g="same"===c?b.pitch:c;m="same"===d?b.yaw:"sameAzimuth"===d?b.yaw+(b.northOffset||0)-(k.scenes[a].northOffset||0):d;q="same"===h?b.hfov:h;e();H(a);w.yaw=w.pitch=w.hfov=0;l();g!==p&&(b.pitch=g);m!==p&&(b.yaw=m);q!==p&&(b.hfov=q);B("scenechange",a);Ya()}function Da(){E.removeEventListener("deviceorientation",na);v.orientation.classList.remove("pnlm-orientation-button-active");X=!1}function Ra(){"function"===typeof DeviceMotionEvent.requestPermission?
+DeviceOrientationEvent.requestPermission().then(function(a){"granted"==a&&(X=1,E.addEventListener("deviceorientation",na),v.orientation.classList.add("pnlm-orientation-button-active"))}):(X=1,E.addEventListener("deviceorientation",na),v.orientation.classList.add("pnlm-orientation-button-active"))}function D(a){return k.escapeHTML?String(a).split(/&/g).join("&amp;").split('"').join("&quot;").split("'").join("&#39;").split("<").join("&lt;").split(">").join("&gt;").split("/").join("&#x2f;").split("\n").join("<br>"):
+String(a).split("\n").join("<br>")}function I(a,b){try{var c=decodeURIComponent(ab(a)).replace(/[^\w:]/g,"").toLowerCase()}catch(d){return"about:blank"}return 0===c.indexOf("javascript:")||0===c.indexOf("vbscript:")?(console.log("Script URL removed."),"about:blank"):b&&0===c.indexOf("data:")?(console.log("Data URI removed from link."),"about:blank"):a}function ab(a){return a.replace(/&(#(?:\d+)|(?:#x[0-9A-Fa-f]+)|(?:\w+));?/ig,function(a,b){b=b.toLowerCase();return"colon"===b?":":"#"===b.charAt(0)?
+"x"===b.charAt(1)?String.fromCharCode(parseInt(b.substring(2),16)):String.fromCharCode(+b.substring(1)):""})}function B(a){if(a in T)for(var b=T[a].length;0<b;b--)T[a][T[a].length-b].apply(null,[].slice.call(arguments,1))}var da=this,b,C,sa,ha=!1,N=Date.now(),xa=0,ya=0,Ha=-1,Oa=0,Pa=0,r=Array(10),Aa=!1,G,Na=!1,Sa=!1,P,ba,w={yaw:0,pitch:0,hfov:0},Ta=!1,X=!1,$a=0,Qa,Z=0,ra,Ga,O={},T={},aa=[],Ma=!1,Ua=!1,Za=!1,Va={hfov:100,minHfov:50,multiResMinHfov:!1,maxHfov:120,pitch:0,minPitch:p,maxPitch:p,yaw:0,
+minYaw:-180,maxYaw:180,roll:0,haov:360,vaov:180,vOffset:0,autoRotate:!1,autoRotateInactivityDelay:-1,autoRotateStopDelay:p,type:"equirectangular",northOffset:0,showFullscreenCtrl:!0,dynamic:!1,dynamicUpdate:!1,doubleClickZoom:!0,keyboardZoom:!0,mouseZoom:!0,showZoomCtrl:!0,autoLoad:!1,showControls:!0,orientationOnByDefault:!1,hotSpotDebug:!1,backgroundColor:[0,0,0],avoidShowingBackground:!1,animationTimingFunction:function(a){return 0.5>a?2*a*a:-1+(4-2*a)*a},draggable:!0,disableKeyboardCtrl:!1,crossOrigin:"anonymous",
+touchPanSpeedCoeffFactor:1,capturedKeyNumbers:[16,17,27,37,38,39,40,61,65,68,83,87,107,109,173,187,189],friction:0.15,strings:{loadButtonLabel:"Click to<br>Load<br>Panorama",loadingLabel:"Loading...",bylineLabel:"by %s",noPanoramaError:"No panorama image was specified.",fileAccessError:"The file %s could not be accessed.",malformedURLError:"There is something wrong with the panorama URL.",iOS8WebGLError:"Due to iOS 8's broken WebGL implementation, only progressive encoded JPEGs work for your device (this panorama uses standard encoding).",
+genericWebGLError:"Your browser does not have the necessary WebGL support to display this panorama.",textureSizeError:"This panorama is too big for your device! It's %spx wide, but your device only supports images up to %spx wide. Try another device. (If you're the author, try scaling down the image.)",unknownError:"Unknown error. Check developer console."}};s="string"===typeof s?g.getElementById(s):s;s.classList.add("pnlm-container");s.tabIndex=0;var J=g.createElement("div");J.className="pnlm-ui";
+s.appendChild(J);var M=g.createElement("div");M.className="pnlm-render-container";s.appendChild(M);var W=g.createElement("div");W.className="pnlm-dragfix";J.appendChild(W);var fa=g.createElement("span");fa.className="pnlm-about-msg";fa.innerHTML='<a href="https://pannellum.org/" target="_blank">Pannellum</a> 2.5.6';J.appendChild(fa);W.addEventListener("contextmenu",ja);var q={},Wa=g.createElement("div");Wa.className="pnlm-sprite pnlm-hot-spot-debug-indicator";J.appendChild(Wa);q.container=g.createElement("div");
+q.container.className="pnlm-panorama-info";q.title=g.createElement("div");q.title.className="pnlm-title-box";q.container.appendChild(q.title);q.author=g.createElement("div");q.author.className="pnlm-author-box";q.container.appendChild(q.author);J.appendChild(q.container);q.load={};q.load.box=g.createElement("div");q.load.box.className="pnlm-load-box";q.load.boxp=g.createElement("p");q.load.box.appendChild(q.load.boxp);q.load.lbox=g.createElement("div");q.load.lbox.className="pnlm-lbox";q.load.lbox.innerHTML=
+'<div class="pnlm-loading"></div>';q.load.box.appendChild(q.load.lbox);q.load.lbar=g.createElement("div");q.load.lbar.className="pnlm-lbar";q.load.lbarFill=g.createElement("div");q.load.lbarFill.className="pnlm-lbar-fill";q.load.lbar.appendChild(q.load.lbarFill);q.load.box.appendChild(q.load.lbar);q.load.msg=g.createElement("p");q.load.msg.className="pnlm-lmsg";q.load.box.appendChild(q.load.msg);J.appendChild(q.load.box);q.errorMsg=g.createElement("div");q.errorMsg.className="pnlm-error-msg pnlm-info-box";
+J.appendChild(q.errorMsg);var v={};v.container=g.createElement("div");v.container.className="pnlm-controls-container";J.appendChild(v.container);v.load=g.createElement("div");v.load.className="pnlm-load-button";v.load.addEventListener("click",function(){l();Ya()});J.appendChild(v.load);v.zoom=g.createElement("div");v.zoom.className="pnlm-zoom-controls pnlm-controls";v.zoomIn=g.createElement("div");v.zoomIn.className="pnlm-zoom-in pnlm-sprite pnlm-control";v.zoomIn.addEventListener("click",function(){G&&
+(x(b.hfov-5),F())});v.zoom.appendChild(v.zoomIn);v.zoomOut=g.createElement("div");v.zoomOut.className="pnlm-zoom-out pnlm-sprite pnlm-control";v.zoomOut.addEventListener("click",function(){G&&(x(b.hfov+5),F())});v.zoom.appendChild(v.zoomOut);v.container.appendChild(v.zoom);v.fullscreen=g.createElement("div");v.fullscreen.addEventListener("click",h);v.fullscreen.className="pnlm-fullscreen-toggle-button pnlm-sprite pnlm-fullscreen-toggle-button-inactive pnlm-controls pnlm-control";(g.fullscreenEnabled||
+g.mozFullScreenEnabled||g.webkitFullscreenEnabled||g.msFullscreenEnabled)&&v.container.appendChild(v.fullscreen);v.orientation=g.createElement("div");v.orientation.addEventListener("click",function(a){X?Da():Ra()});v.orientation.addEventListener("mousedown",function(a){a.stopPropagation()});v.orientation.addEventListener("touchstart",function(a){a.stopPropagation()});v.orientation.addEventListener("pointerdown",function(a){a.stopPropagation()});v.orientation.className="pnlm-orientation-button pnlm-orientation-button-inactive pnlm-sprite pnlm-controls pnlm-control";
+var Xa=!1;E.DeviceOrientationEvent&&"https:"==location.protocol&&0<=navigator.userAgent.toLowerCase().indexOf("mobi")&&(v.container.appendChild(v.orientation),Xa=!0);var Ia=g.createElement("div");Ia.className="pnlm-compass pnlm-controls pnlm-control";J.appendChild(Ia);k.firstScene?H(k.firstScene):k.default&&k.default.firstScene?H(k.default.firstScene):H(null);l(!0);var ia=[],za=[];Y.prototype.multiply=function(a){return new Y(this.w*a.w-this.x*a.x-this.y*a.y-this.z*a.z,this.x*a.w+this.w*a.x+this.y*
+a.z-this.z*a.y,this.y*a.w+this.w*a.y+this.z*a.x-this.x*a.z,this.z*a.w+this.w*a.z+this.x*a.y-this.y*a.x)};Y.prototype.toEulerAngles=function(){var a=Math.atan2(2*(this.w*this.x+this.y*this.z),1-2*(this.x*this.x+this.y*this.y)),b=Math.asin(2*(this.w*this.y-this.z*this.x)),c=Math.atan2(2*(this.w*this.z+this.x*this.y),1-2*(this.y*this.y+this.z*this.z));return[a,b,c]};this.isLoaded=function(){return Boolean(G)};this.getPitch=function(){return b.pitch};this.setPitch=function(a,c,d,e){N=Date.now();if(1E-6>=
+Math.abs(a-b.pitch))return"function"==typeof d&&d(e),this;(c=c==p?1E3:Number(c))?(O.pitch={startTime:Date.now(),startPosition:b.pitch,endPosition:a,duration:c},"function"==typeof d&&setTimeout(function(){d(e)},c)):b.pitch=a;F();return this};this.getPitchBounds=function(){return[b.minPitch,b.maxPitch]};this.setPitchBounds=function(a){b.minPitch=Math.max(-90,Math.min(a[0],90));b.maxPitch=Math.max(-90,Math.min(a[1],90));return this};this.getYaw=function(){return(b.yaw+540)%360-180};this.setYaw=function(a,
+c,d,e){N=Date.now();if(1E-6>=Math.abs(a-b.yaw))return"function"==typeof d&&d(e),this;c=c==p?1E3:Number(c);a=(a+180)%360-180;c?(180<b.yaw-a?a+=360:180<a-b.yaw&&(a-=360),O.yaw={startTime:Date.now(),startPosition:b.yaw,endPosition:a,duration:c},"function"==typeof d&&setTimeout(function(){d(e)},c)):b.yaw=a;F();return this};this.getYawBounds=function(){return[b.minYaw,b.maxYaw]};this.setYawBounds=function(a){b.minYaw=Math.max(-360,Math.min(a[0],360));b.maxYaw=Math.max(-360,Math.min(a[1],360));return this};
+this.getHfov=function(){return b.hfov};this.setHfov=function(a,c,d,e){N=Date.now();if(1E-6>=Math.abs(a-b.hfov))return"function"==typeof d&&d(e),this;(c=c==p?1E3:Number(c))?(O.hfov={startTime:Date.now(),startPosition:b.hfov,endPosition:u(a),duration:c},"function"==typeof d&&setTimeout(function(){d(e)},c)):x(a);F();return this};this.getHfovBounds=function(){return[b.minHfov,b.maxHfov]};this.setHfovBounds=function(a){b.minHfov=Math.max(0,a[0]);b.maxHfov=Math.max(0,a[1]);return this};this.lookAt=function(a,
+c,d,e,g,h){e=e==p?1E3:Number(e);a!==p&&1E-6<Math.abs(a-b.pitch)&&(this.setPitch(a,e,g,h),g=p);c!==p&&1E-6<Math.abs(c-b.yaw)&&(this.setYaw(c,e,g,h),g=p);d!==p&&1E-6<Math.abs(d-b.hfov)&&(this.setHfov(d,e,g,h),g=p);"function"==typeof g&&g(h);return this};this.getNorthOffset=function(){return b.northOffset};this.setNorthOffset=function(a){b.northOffset=Math.min(360,Math.max(0,a));F();return this};this.getHorizonRoll=function(){return b.horizonRoll};this.setHorizonRoll=function(a){b.horizonRoll=Math.min(90,
+Math.max(-90,a));C.setPose(b.horizonPitch*Math.PI/180,b.horizonRoll*Math.PI/180);F();return this};this.getHorizonPitch=function(){return b.horizonPitch};this.setHorizonPitch=function(a){b.horizonPitch=Math.min(90,Math.max(-90,a));C.setPose(b.horizonPitch*Math.PI/180,b.horizonRoll*Math.PI/180);F();return this};this.startAutoRotate=function(a,c){a=a||Z||1;c=c===p?Ga:c;b.autoRotate=a;da.lookAt(c,p,ra,3E3);F();return this};this.stopAutoRotate=function(){Z=b.autoRotate?b.autoRotate:Z;b.autoRotate=!1;b.autoRotateInactivityDelay=
+-1;return this};this.stopMovement=function(){t();w={yaw:0,pitch:0,hfov:0}};this.getRenderer=function(){return C};this.setUpdate=function(a){Ma=!0===a;C===p?pa():F();return this};this.mouseEventToCoords=function(a){return ta(a)};this.loadScene=function(a,b,c,d){!1!==G&&y(a,b,c,d);return this};this.getScene=function(){return b.scene};this.addScene=function(a,b){k.scenes[a]=b;return this};this.removeScene=function(a){if(b.scene===a||!k.scenes.hasOwnProperty(a))return!1;delete k.scenes[a];return!0};this.toggleFullscreen=
+function(){h();return this};this.getConfig=function(){return b};this.getContainer=function(){return s};this.addHotSpot=function(a,c){if(c===p&&b.scene===p)b.hotSpots.push(a);else{var d=c!==p?c:b.scene;if(k.scenes.hasOwnProperty(d))k.scenes[d].hasOwnProperty("hotSpots")||(k.scenes[d].hotSpots=[],d==b.scene&&(b.hotSpots=k.scenes[d].hotSpots)),k.scenes[d].hotSpots.push(a);else throw"Invalid scene ID!";}if(c===p||b.scene==c)La(a),G&&Ca(a);return this};this.removeHotSpot=function(a,c){if(c===p||b.scene==
+c){if(!b.hotSpots)return!1;for(var d=0;d<b.hotSpots.length;d++)if(b.hotSpots[d].hasOwnProperty("id")&&b.hotSpots[d].id===a){for(var e=b.hotSpots[d].div;e.parentNode!=M;)e=e.parentNode;M.removeChild(e);delete b.hotSpots[d].div;b.hotSpots.splice(d,1);return!0}}else if(k.scenes.hasOwnProperty(c)){if(!k.scenes[c].hasOwnProperty("hotSpots"))return!1;for(d=0;d<k.scenes[c].hotSpots.length;d++)if(k.scenes[c].hotSpots[d].hasOwnProperty("id")&&k.scenes[c].hotSpots[d].id===a)return k.scenes[c].hotSpots.splice(d,
+1),!0}else return!1};this.resize=function(){C&&z()};this.isLoaded=function(){return G};this.isOrientationSupported=function(){return Xa||!1};this.stopOrientation=function(){Da()};this.startOrientation=function(){Xa&&Ra()};this.isOrientationActive=function(){return Boolean(X)};this.on=function(a,b){T[a]=T[a]||[];T[a].push(b);return this};this.off=function(a,b){if(!a)return T={},this;if(b){var c=T[a].indexOf(b);0<=c&&T[a].splice(c,1);0==T[a].length&&delete T[a]}else delete T[a];return this};this.destroy=
+function(){Za=!0;clearTimeout(Qa);C&&C.destroy();Sa&&(g.removeEventListener("mousemove",ua,!1),g.removeEventListener("mouseup",ma,!1),s.removeEventListener("mozfullscreenchange",d,!1),s.removeEventListener("webkitfullscreenchange",d,!1),s.removeEventListener("msfullscreenchange",d,!1),s.removeEventListener("fullscreenchange",d,!1),E.removeEventListener("resize",z,!1),E.removeEventListener("orientationchange",z,!1),s.removeEventListener("keydown",V,!1),s.removeEventListener("keyup",R,!1),s.removeEventListener("blur",
+$,!1),g.removeEventListener("mouseleave",ma,!1));s.innerHTML="";s.classList.remove("pnlm-container")}}return{viewer:function(g,k){return new Ba(g,k)}}}(window,document);
+</script>
+<script>
+/* SPEKTRON-ORDNER v1 – in allen Spektron-Apps byte-gleich halten (Vorlage: Projektzentrale/spektron-ordner.js).
+   Wo liegen die App-Daten eines Projekts? Grundsatz: Alles, was ohne App nicht nutzbar ist, liegt im Unterordner
+   „_Spektron“ des Projektordners; Fotos, PDFs, Word, Excel und CSV bleiben in den Büro-Ordnern.
+
+     <Projekt>/_Spektron/BITTE NICHT ANFASSEN.txt
+     <Projekt>/_Spektron/_Projekt.json, _Projekt_Sicherungen/        (früher direkt im Projektordner)
+     <Projekt>/_Spektron/FotoKit/      _Bildumbenenner.json, _FotoKit_Fassungen/   (früher Fotos/)
+     <Projekt>/_Spektron/FotoKit/Pruefsummen/  Pruefsummen_Originale_….sha256       (früher Fotos/)
+     <Projekt>/_Spektron/LabelKit/     …_Daten.json (früher Laboraufträge/), _Ablage-Protokoll.txt (früher Feldprotokolle/)
+     <Projekt>/_Spektron/ResultKit/    _Ergebnisse.json, _Ergebnisse.vorher.json   (früher Laborergebnisse/)
+     <Projekt>/_Spektron/PlanKit/      *.probenplan                                (früher Pläne/)
+     <Projekt>/_Spektron/BelegKit/     *.json, _BelegKit_Sicherungen/   (früher Abrechnung/; die CSV bleiben in Abrechnung/)
+     <Projekt>/_Spektron/Buero/        aufgaben/, vermerke/, frühere Übergaben    (früher _Buero/)
+     <Projekt>/_Spektron/Protokolle/   _Anlagen-Protokoll.txt                      (früher Mitteilungen/)
+     <Projekt>/_Spektron/BerichtKit/   _BerichtKit.json  Angaben zum Bericht (Vor Spektron: Mitteilungen/; die Word-Datei bleibt in Mitteilungen/)
+
+   Welche Projekte: Projektnummer ab 26.0560 – oder ein „_Spektron“-Ordner ist schon da (von Hand übernommenes Projekt).
+   Projekte „Vor Spektron“ bekommen nie einen „_Spektron“-Ordner; dort gilt immer der frühere Ort.
+
+   ort(projektordner, bereich) sagt, wo ein Bereich gerade liegt. Alle Apps lesen UND schreiben dort:
+     1. Neuer Ort hat passende Einträge und der frühere keine, oder der Umzug ist vermerkt → neu.
+        Neuer Ort hat die Hauptdatei des Bereichs (z. B. _Projekt.json, nicht nur _Projekt_Sicherungen/; LabelKit: nur eine
+        „…_Daten.json“ dieses Projekts, seit 11.11.2026 – eine fremde schaltet nicht mehr um) → neu – auch, wenn
+        am früheren Ort etwas liegt („konflikt“; z. B. eine Datei, die jemand dorthin kopiert hat). Ausnahme: der Umzug dieses
+        Bereichs läuft gerade oder wurde unterbrochen („laeuft“ im Umzugsvermerk) → dann gelten noch die Originale.
+     2. Sonst: früherer Ort hat passende Einträge → alt.
+     3. Nichts da → neu, wenn „_Spektron“ schon existiert oder UMSTELLUNG an ist; sonst alt.
+   (Bis 10.11.2026 galt bei Einträgen an beiden Orten ohne Umzugsvermerk der frühere Ort – Audit K1: eine einzelne
+   kopierte Datei schaltete so ein ganzes Projekt zurück.) zweiOrte()/zweiOrteText() liefern die eine sichtbare Zeile,
+   die jede App bei „konflikt“ zeigt.
+   Der Umzug selbst (kopieren, prüfen, vermerken, löschen) gehört in die Projektzentrale; hier nur lesen und planen.
+   Läuft im Browser (globalThis.SpektronOrdner) und in Node (module.exports, für Tests). Keine Abhängigkeiten. */
+(function(root){
+'use strict';
+
+const VERSION = 1;
+const ORDNER = '_Spektron';
+const AB = '26.0560';                 // erstes Spektron-Projekt
+const UMSTELLUNG = true;              // seit dem Umzug (28.10.2026): neue Projekte landen gleich in _Spektron
+const MARKER = '_Umzug.json';         // <Projekt>/_Spektron/_Umzug.json: { format:'spektron-umzug', version:1, bereiche:{ <id>:{ am, ... } }, laeuft:{ <id>: am } }
+const HINWEIS_DATEI = 'BITTE NICHT ANFASSEN.txt';
+const HINWEIS_TEXT = [
+  'Spektron – Daten der Apps zu diesem Projekt',
+  '',
+  'In diesem Ordner speichern die Spektron-Apps (Projektzentrale, LabelKit, FotoKit, ResultKit, PlanKit, BerichtKit, BelegKit, BüroKit)',
+  'ihre Arbeitsdaten: Projektdaten, Probenerfassung, Bildangaben, Laborwerte, Plan, Berichtsangaben, Zeiten und Büroaufgaben.',
+  '',
+  'Bitte nichts löschen, umbenennen oder verschieben – auch nicht beim Aufräumen.',
+  'Ohne diesen Ordner kennen die Apps das Projekt nicht mehr.',
+  '',
+  'Fotos, Pläne, Laborberichte, Anlagen und Abrechnungen (CSV) liegen wie gewohnt in den anderen Ordnern des Projekts.',
+  ''
+].join('\r\n');
+
+const nfc = s => String(s == null ? '' : s).normalize('NFC');
+const gleich = (a, b) => nfc(a).toLowerCase() === nfc(b).toLowerCase();
+/* Eintrag passt nur mit Name UND Art: ein Ordner „_Ergebnisse.json“ oder eine Datei „_Projekt_Sicherungen“ zählt nicht. */
+const datei = (...namen) => (name, art) => art === 'file' && namen.some(n => gleich(name, n));
+const ordner = (...namen) => (name, art) => art === 'directory' && namen.some(n => gleich(name, n));
+const muster = re => (name, art) => art === 'file' && re.test(nfc(name));
+const oder = (...regeln) => (name, art) => regeln.some(r => r(name, art));
+
+/* Bereiche: alt = Pfad ab Projektordner, neu = Pfad ab _Spektron, passt(name, art) = gehört der Eintrag dazu,
+   haupt(name, art, k) = die Datei, mit der die App arbeitet (Sicherungen, Vorher-Kopien und leere Ordner zählen nicht) –
+   nur sie lässt den neuen Ort gegen Einträge am früheren Ort gewinnen (ohne haupt: wie passt). k = { nr } aus dem
+   Projektordnernamen (PlanKit: die Hauptdatei heißt „Probenplan <Projektnummer> ….probenplan“). */
+const BEIWERK = /^(thumbs\.db|desktop\.ini|\.ds_store)$|\.crswap$/i;   // Windows/Chrome-Beiwerk – wie im Umzug: zählt nie als App-Datei
+const PLAN_NEBEN = / \((vorher|Wiederherstellung|Speicherkandidat|Kopie)\b[^)]*\)\.probenplan$/i;   // wie PlanKits Leiste
+const NR = /^(\d{2}\.\d{2,6})(?:[\s_-]|$)/;                                    // Projektnummer am Anfang des Ordnernamens
+const PLAN_NR = /^Probenplan (\d{2}\.\d{2,6})(?:[\s_-]|\.probenplan$)/i;          // „Probenplan 26.0606 ….probenplan“
+const projektNr = name => (NR.exec(nfc(name).trim()) || [])[1] || '';
+/* PlanKit-Hauptdatei: keine Sicherung UND – wenn der Ordnername eine Projektnummer hat – „Probenplan <diese Nummer> …“.
+   Die Nummer bleibt bei einem umbenannten Ordner (Dr.Ka → Dr. Ka) gleich; Notfallkopien („PlanKit Notfallkopie …“) und
+   Downloads („<Ordnername>.probenplan“) zählen so nie. Ohne lesbare Nummer: jede .probenplan ohne Sicherungs-Zusatz. */
+function planHaupt(name, art, k){
+  const n = nfc(name);
+  if (art !== 'file' || !/\.probenplan$/i.test(n) || PLAN_NEBEN.test(n)) return false;
+  if (!k || !k.nr) return true;
+  return (PLAN_NR.exec(n) || [])[1] === k.nr;
+}
+/* LabelKit-Projektdatei – dieselbe Regel wie LabelKit 5.1.0 (eigeneProjektdatei/projektdateienLesen), Audit o7/m1 (11.11.2026):
+   eigen = Name (NFC, ohne Rand-Leerzeichen) beginnt mit der Projektnummer, danach keine Ziffer („26.0604_Daten.json“, auch die
+   datierten „26.0604_12.10.2025_Daten.json“; nicht „26.06041…“). Die Nummer wird wie in LabelKit gelesen (2 Ziffern, Punkt, 3–6
+   Ziffern); ohne solche Nummer zählt jede „…_Daten.json“ als eigen. Fremde Dateien werden nie gelesen. */
+const LK_DATEI = /_Daten\.json$/i;
+const LK_NR = /(?<!\d)\d{2}\.\d{3,6}(?!\d)/;
+const lkNr = nr => (LK_NR.exec(nfc(nr)) || [''])[0];
+function labelkitEigen(name, nr){
+  if (!LK_DATEI.test(nfc(name))) return false;
+  const k = lkNr(nr); if (!k) return true;
+  const n = nfc(name).trim();
+  return n.startsWith(k) && !/^\d/.test(n.slice(k.length));
+}
+const lkHaupt = (name, art, k) => art === 'file' && labelkitEigen(name, k && k.nr);
+/** Welche LabelKit-Datei gilt im Ordner dir (Projektordnername für die Nummer)? Wie LabelKit: „<Nr>_Daten.json“ gilt; eine andere
+    eigene Datei nur, wenn sie laut „gespeichertAm“ später gespeichert wurde (Kopieren setzt das Änderungsdatum neu); ohne feste Datei
+    die eigene mit dem neuesten Änderungsdatum. → { datei: { name, file, text } | null, fremd: [Namen], eigene: [Namen] }.
+    Keine eigene Datei → datei null – nie auf eine fremde ausweichen. */
+const lkGespeichert = text => { try{ const t = Date.parse(JSON.parse(text).gespeichertAm); return isNaN(t) ? null : t; }catch(e){ return null; } };
+async function labelkitWahl(dir, projektName){
+  const r = { datei: null, fremd: [], eigene: [] };
+  if (!auflistbar(dir)) return r;
+  const nr = projektNr(projektName), k = lkNr(nr) || nr, fest = k ? nfc(k + '_Daten.json').toLowerCase() : null, alle = [];
+  for await (const h of dir.values()){
+    if (h.kind !== 'file' || !LK_DATEI.test(nfc(h.name))) continue;
+    if (!labelkitEigen(h.name, nr)){ r.fremd.push(h.name); continue; }   // fremde Datei: nicht einmal lesen
+    const file = await (await dir.getFileHandle(h.name)).getFile();
+    alle.push({ name: h.name, file, text: await file.text(), fest: fest !== null && nfc(h.name).toLowerCase() === fest });
+    r.eigene.push(h.name);
+  }
+  r.fremd.sort((a, b) => a.localeCompare(b));
+  const f = alle.find(e => e.fest);
+  if (f){
+    let beste = lkGespeichert(f.text); if (beste === null) beste = f.file.lastModified;
+    r.datei = f;
+    for (const e of alle){ const t = e.fest ? null : lkGespeichert(e.text); if (t !== null && t > beste){ beste = t; r.datei = e; } }
+  } else for (const e of alle) if (!r.datei || e.file.lastModified > r.datei.file.lastModified) r.datei = e;
+  if (r.datei) r.datei = { name: r.datei.name, file: r.datei.file, text: r.datei.text };
+  return r;
+}
+const BEREICHE = Object.freeze({
+  projekt:            Object.freeze({ app: 'Projektzentrale, FotoKit', alt: [], neu: [], passt: oder(datei('_Projekt.json'), ordner('_Projekt_Sicherungen')), haupt: datei('_Projekt.json') }),
+  fotokit:            Object.freeze({ app: 'FotoKit', alt: ['Fotos'], neu: ['FotoKit'], passt: oder(datei('_Bildumbenenner.json'), ordner('_FotoKit_Fassungen')), haupt: datei('_Bildumbenenner.json') }),
+  fotokitPruefsummen: Object.freeze({ app: 'FotoKit', alt: ['Fotos'], neu: ['FotoKit', 'Pruefsummen'], passt: muster(/^Pruefsummen_Originale_.*\.sha256$/i) }),
+  // haupt: nur die LabelKit-Datei dieses Projekts (Audit o7) – eine fremde „…_Daten.json“ in „_Spektron/LabelKit“ schaltet den Bereich nicht um.
+  // fremd: was passt, aber nicht haupt ist, gehört zu einem anderen Projekt (für die Zeile). passt bleibt: der Umzug nimmt weiter jede mit.
+  labelkit:           Object.freeze({ app: 'LabelKit', alt: ['Laboraufträge'], neu: ['LabelKit'], passt: muster(/_Daten\.json$/i), haupt: lkHaupt, fremd: true }),
+  labelkitAblage:     Object.freeze({ app: 'LabelKit', alt: ['Feldprotokolle'], neu: ['LabelKit'], passt: datei('_Ablage-Protokoll.txt') }),
+  resultkit:          Object.freeze({ app: 'ResultKit', alt: ['Laborergebnisse'], neu: ['ResultKit'], passt: datei('_Ergebnisse.json', '_Ergebnisse.vorher.json'), haupt: datei('_Ergebnisse.json') }),
+  plankit:            Object.freeze({ app: 'PlanKit', alt: ['Pläne'], neu: ['PlanKit'], passt: muster(/\.probenplan$/i), haupt: planHaupt }),
+  // nur die Dateien, die BelegKit selbst schreibt (dieselben Muster wie BelegKits Leser): Zeiten je Person, Berichtsangaben, Stände – andere JSON bleiben
+  belegkit:           Object.freeze({ app: 'BelegKit', alt: ['Abrechnung'], neu: ['BelegKit'], passt: oder(muster(/^Aufwand_[A-Za-zÄÖÜäöü]{1,6}\.json$/), datei('_Abrechnung.json'), muster(/^.+_Aufwand_\d{4}-\d{2}-\d{2}(?:_\d+)?\.json$/i), ordner('_BelegKit_Sicherungen')),
+    haupt: oder(muster(/^Aufwand_[A-Za-zÄÖÜäöü]{1,6}\.json$/), datei('_Abrechnung.json'), muster(/^.+_Aufwand_\d{4}-\d{2}-\d{2}(?:_\d+)?\.json$/i)) }),
+  buero:              Object.freeze({ app: 'BüroKit, Projektzentrale', alt: ['_Buero'], neu: ['Buero'], passt: name => !BEIWERK.test(nfc(name)) }),
+  anlagenProtokoll:   Object.freeze({ app: 'Projektzentrale, PlanKit', alt: ['Mitteilungen'], neu: ['Protokolle'], passt: datei('_Anlagen-Protokoll.txt') }),
+  berichtkit:         Object.freeze({ app: 'BerichtKit', alt: ['Mitteilungen'], neu: ['BerichtKit'], passt: datei('_BerichtKit.json') })
+});
+
+/** Projektnummer → Zahl zum Vergleichen (26.0560 → 26000560), sonst null. Gleiche Regel wie SPEKTRON-ORDNERNAME. */
+function projektKey(name){
+  const m = /^(\d{2})\.(\d{2,6})(?:[\s_-]|$)/.exec(nfc(name).trim());
+  return m ? (+m[1]) * 1e6 + (+m[2]) : null;
+}
+const AB_KEY = projektKey(AB);
+
+/* Ein Ordner, der sich nicht auflisten lässt (nur Testobjekte – echte Ordner können das immer), gilt als leer;
+   ein solcher Projektordner bleibt immer beim bisherigen Ort. */
+const auflistbar = dir => !!dir && typeof dir.values === 'function';
+async function kind(dir, name){
+  if (!auflistbar(dir)) return null;
+  for await (const h of dir.values()) if (gleich(h.name, name)) return h;
+  return null;
+}
+/** Unterordner entlang eines Pfads: zuerst direkt mit dem Namen (wie findSubdir in den Apps), sonst gesucht –
+    ohne Groß-/Kleinschreibung und Unicode-Form verglichen. */
+async function unter(dir, pfad, anlegen){
+  let d = dir;
+  for (const teil of pfad){
+    let direkt = null;
+    try{ direkt = await d.getDirectoryHandle(teil); }catch(e){ /* fehlt, andere Schreibweise oder Datei gleichen Namens */ }
+    if (direkt){ d = direkt; continue; }
+    const h = await kind(d, teil);
+    if (h && h.kind === 'directory'){ d = await d.getDirectoryHandle(h.name); continue; }
+    if (h || !anlegen) return null;        // Datei gleichen Namens oder nicht anlegen
+    d = await d.getDirectoryHandle(teil, { create: true });
+  }
+  return d;
+}
+async function passende(dir, b){
+  const r = [];
+  if (auflistbar(dir)) for await (const h of dir.values()) if (b.passt(h.name, h.kind)) r.push({ name: h.name, art: h.kind });
+  return r;
+}
+/** Liegt am Ort die Hauptdatei des Bereichs? Leere Dateien (0 Byte), leere Ordner (auch verschachtelt) und Windows-Beiwerk
+    zählen nicht – so bleibt ein abgebrochenes Kopieren zurück, und das ist kein Ersatz für die Dateien am früheren Ort. */
+// Nicht lesbar (z. B. SMB kurz weg) zählt als vorhanden – nie als „leer“, sonst schaltete ein Lesefehler auf den früheren Ort zurück (Codex)
+async function dateiMitInhalt(fh){ try{ return (await fh.getFile()).size > 0; }catch(e){ return true; } }
+async function ordnerMitInhalt(d, tiefe){
+  if (!auflistbar(d) || tiefe > 8) return false;
+  for await (const y of d.values()){
+    if (BEIWERK.test(nfc(y.name))) continue;
+    try{
+      if (y.kind === 'directory'){ if (await ordnerMitInhalt(await d.getDirectoryHandle(y.name), tiefe + 1)) return true; }
+      else if (await dateiMitInhalt(await d.getFileHandle(y.name))) return true;
+    }catch(e){ return true; }   // nicht lesbar = vorhanden
+  }
+  return false;
+}
+async function hauptDa(dir, b, k){
+  if (!auflistbar(dir)) return false;
+  const h = b.haupt ? (n, a) => b.haupt(n, a, k) : b.passt;
+  for await (const x of dir.values()){
+    if (BEIWERK.test(nfc(x.name)) || !h(x.name, x.kind)) continue;
+    try{
+      if (x.kind === 'directory'){ if (await ordnerMitInhalt(await dir.getDirectoryHandle(x.name), 1)) return true; }
+      else if (await dateiMitInhalt(await dir.getFileHandle(x.name))) return true;
+    }catch(e){ return true; }   // nicht lesbar = vorhanden
+  }
+  return false;
+}
+async function hatSpektron(projektDir){
+  const h = await kind(projektDir, ORDNER);
+  return h && h.kind === 'directory' ? await projektDir.getDirectoryHandle(h.name) : null;
+}
+async function umzugVermerk(sp){
+  if (!sp) return null;
+  try{
+    const h = await kind(sp, MARKER);
+    if (!h || h.kind !== 'file') return null;
+    const o = JSON.parse(await (await (await sp.getFileHandle(h.name)).getFile()).text());
+    return o && o.format === 'spektron-umzug' && typeof o.version === 'number' && o.version >= 1 && o.bereiche && typeof o.bereiche === 'object' ? o : null;   // auch neuere Fassungen zählen als Vermerk
+  }catch(e){ return null; }          // unlesbar = kein Vermerk; dann gilt der frühere Ort, solange dort etwas liegt
+}
+async function hinweisSchreiben(sp){
+  if (await kind(sp, HINWEIS_DATEI)) return;
+  const w = await (await sp.getFileHandle(HINWEIS_DATEI, { create: true })).createWritable();
+  try{ await w.write(HINWEIS_TEXT); await w.close(); }catch(e){ try{ await w.abort(); }catch(_){} throw e; }
+}
+/** „_Spektron“ holen; mit anlegen auch erstellen (einmalig mit Hinweisdatei). */
+async function spektronDir(projektDir, anlegen){
+  let sp = await hatSpektron(projektDir);
+  if (!sp && anlegen){
+    if (await kind(projektDir, ORDNER)) throw Error('Im Projektordner liegt eine Datei „' + ORDNER + '“ – bitte umbenennen.');
+    sp = await projektDir.getDirectoryHandle(ORDNER, { create: true });
+  }
+  if (sp && anlegen) await hinweisSchreiben(sp);
+  return sp;
+}
+
+/** Spektron-Projekt: Nummer ab 26.0560 oder „_Spektron“-Ordner vorhanden. */
+async function istSpektronProjekt(projektDir){
+  const k = projektKey(projektDir.name);
+  if (k != null && k >= AB_KEY) return true;
+  return !!(await hatSpektron(projektDir));
+}
+
+/** Wo liegt der Bereich? → { dir, wo:'neu'|'alt', pfad, konflikt, umgezogen, unterbrochen, bereich }.
+    dir ist null, wenn der Ordner fehlt und anlegen nicht gesetzt ist. Mit anlegen am neuen Ort wird auch die Hinweisdatei
+    ergänzt, falls sie fehlt. konflikt = an beiden Orten liegen passende Einträge; es gilt dann der neue Ort. Mit umgezogen
+    (Umzug vermerkt) sind das Nachzügler am früheren Ort – z. B. von einer noch offenen alten App-Version; ohne Vermerk eine
+    dorthin kopierte oder gespeicherte Datei. unterbrochen = Umzug des Bereichs begonnen, aber nicht vermerkt: dann gilt
+    noch der frühere Ort (die Kopien in „_Spektron“ können unvollständig sein). Gelöscht wird hier nie etwas. */
+async function ort(projektDir, bereich, optionen){
+  const b = BEREICHE[bereich];
+  if (!b) throw Error('Unbekannter Spektron-Bereich: ' + bereich);
+  const anlegen = !!(optionen && optionen.anlegen);
+  const altPfad = b.alt, neuPfad = [ORDNER].concat(b.neu);
+  const fertig = async (wo, dir, konflikt, umgezogen, unterbrochen) => {
+    if (anlegen && wo === 'neu'){ const sp = await spektronDir(projektDir, true); if (!dir) dir = await unter(sp, b.neu, true); }
+    else if (anlegen && !dir) dir = await unter(projektDir, altPfad, true);
+    return { dir: dir || null, wo, pfad: (wo === 'neu' ? neuPfad : altPfad).join('/'), konflikt: !!konflikt, umgezogen: !!umgezogen, unterbrochen: !!unterbrochen, bereich };
+  };
+  const altDir = await unter(projektDir, altPfad, false);
+  if (!auflistbar(projektDir) || !(await istSpektronProjekt(projektDir))) return fertig('alt', altDir, false, false, false);
+  const sp = await hatSpektron(projektDir);
+  const neuDir = sp ? await unter(sp, b.neu, false) : null;
+  const altHat = (await passende(altDir, b)).length > 0;
+  const neuHat = (await passende(neuDir, b)).length > 0;
+  const konflikt = altHat && neuHat;
+  const v = (await umzugVermerk(sp)) || { bereiche: {} };
+  const umgezogen = !!v.bereiche[bereich];
+  const unterbrochen = !umgezogen && !!(v.laeuft && typeof v.laeuft === 'object' && v.laeuft[bereich]);
+  const k = { nr: projektNr(projektDir.name) };
+  // Codex (11.11.2026): Umzug vermerkt, in „_Spektron/LabelKit“ aber nur Dateien anderer Projekte und die Datei dieses Projekts am
+  // früheren Ort (z. B. von einer älteren App-Fassung) → der frühere Ort gilt. Nur für LabelKit (fremd); alle anderen Bereiche wie bisher.
+  const nurFremdNeu = umgezogen && altHat && !!b.fremd && !(await hauptDa(neuDir, b, k)) && await hauptDa(altDir, b, k);
+  if (neuHat && (!altHat || umgezogen) && !nurFremdNeu) return fertig('neu', neuDir, konflikt, umgezogen, false);
+  if (altHat && !unterbrochen && !nurFremdNeu && await hauptDa(neuDir, b, k)) return fertig('neu', neuDir, konflikt, umgezogen, false);   // K1
+  if (altHat) return fertig('alt', altDir, konflikt, umgezogen, unterbrochen);
+  return (sp || UMSTELLUNG) ? fertig('neu', neuDir, false, umgezogen, false) : fertig('alt', altDir, false, umgezogen, false);
+}
+
+/* ---------- Die eine sichtbare Zeile bei Dateien an zwei Orten (für alle Apps gleich) ---------- */
+const zwei = n => String(n).padStart(2, '0');
+function datumText(ms){
+  if (!ms) return '';
+  const d = new Date(ms);
+  return zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes());
+}
+async function eintraegeMitDatum(dir, b, k){
+  const r = [];
+  if (!auflistbar(dir)) return r;
+  for await (const h of dir.values()){
+    if (!b.passt(h.name, h.kind)) continue;
+    let zeit = 0;
+    if (h.kind === 'file'){ try{ zeit = (await (await dir.getFileHandle(h.name)).getFile()).lastModified || 0; }catch(e){} }
+    r.push({ name: h.name, ordner: h.kind === 'directory', zeit, haupt: !b.haupt || b.haupt(h.name, h.kind, k) });
+  }
+  // Hauptdateien zuerst (die Datei, mit der die App arbeitet – nicht eine Sicherung), dann Dateien vor Ordnern, neueste zuerst
+  return r.sort((a, c) => (c.haupt - a.haupt) || (a.ordner - c.ordner) || (c.zeit - a.zeit) || a.name.localeCompare(c.name));
+}
+/** Bereiche mit Dateien an beiden Orten (nur lesen). bereiche: Liste der Bereich-IDs, die die App nutzt (Standard: alle).
+    → [{ bereich, app, wo, umgezogen, unterbrochen, neuPfad, altPfad, neu:[{name,ordner,zeit}], alt:[…], altNeuer }] */
+async function zweiOrte(projektDir, bereiche){
+  const aus = [];
+  if (!projektDir || !auflistbar(projektDir) || !(await istSpektronProjekt(projektDir))) return aus;
+  const sp = await hatSpektron(projektDir);
+  for (const id of (bereiche || Object.keys(BEREICHE))){
+    const b = BEREICHE[id]; if (!b) continue;
+    const o = await ort(projektDir, id);
+    if (!o.konflikt) continue;
+    const k = { nr: projektNr(projektDir.name) };
+    const neu = await eintraegeMitDatum(sp ? await unter(sp, b.neu, false) : null, b, k);
+    const alt = await eintraegeMitDatum(await unter(projektDir, b.alt, false), b, k);
+    // „neuer“ nur nach den Hauptdateien beurteilen (eine neuere Sicherung sagt nichts über die Datei, die die App liest)
+    const max = l => { const h = l.filter(e => e.haupt && !e.ordner); return (h.length ? h : l).reduce((m, e) => Math.max(m, e.zeit || 0), 0); };
+    aus.push({ bereich: id, app: b.app, wo: o.wo, umgezogen: o.umgezogen, unterbrochen: o.unterbrochen,
+      neuPfad: [ORDNER].concat(b.neu).join('/'), altPfad: b.alt.join('/'), neu, alt, altNeuer: max(alt) > max(neu),
+      nurFremd: !!b.fremd && neu.length > 0 && !neu.some(e => e.haupt) });   // in „_Spektron“ nur Dateien anderer Projekte
+  }
+  return aus;
+}
+/* Je Seite eine Datei nennen (die mit gleichem Namen wie auf der anderen Seite, sonst die neueste), Rest als „und n weitere“. */
+function dateienText(pfad, liste, bevorzugt){
+  const pf = n => '„' + (pfad ? pfad + '/' : '') + n + '“';
+  const haupt = (bevorzugt && liste.find(e => gleich(e.name, bevorzugt))) || liste[0];
+  if (!haupt) return '';
+  const t = haupt.ordner ? pf(haupt.name + '/') : pf(haupt.name) + (haupt.zeit ? ' (' + datumText(haupt.zeit) + ')' : '');
+  return liste.length > 1 ? t + ' und ' + (liste.length - 1) + ' weitere' : t;
+}
+/** Eine Zeile Klartext zu einem Eintrag aus zweiOrte() – „du“, ohne Fachwörter. optionen.projektzentrale: ohne den
+    Verweis auf die Projektzentrale (dort steht das Weitere direkt darunter). */
+function zweiOrteText(e, optionen){
+  const pz = !(optionen && optionen.projektzentrale);
+  const altOrt = e.altPfad ? 'in „' + e.altPfad + '“' : 'im Projektordner';
+  const a = e.alt[0] ? e.alt[0].name : '', altText = dateienText(e.altPfad, e.alt), neuText = dateienText(e.neuPfad, e.neu, a);
+  if (e.wo === 'alt' && !e.unterbrochen && e.nurFremd){   // Audit o7: fremde Datei in „_Spektron“, die eigene am früheren Ort
+    const n = e.neu.filter(x => !x.ordner).map(x => x.name), fremd = '„' + n[0] + '“' + (n.length > 1 ? ' und ' + (n.length - 1) + ' weitere' : '');
+    return '⚠ ' + e.app + ': Dateien an zwei Orten. Es gilt ' + altText + '. In „' + e.neuPfad + '“ ' + (n.length > 1 ? 'liegen' : 'liegt') + ' nur ' + fremd +
+      ' – nach dem Namen nicht von diesem Projekt; keine App liest sie.' + (pz ? ' Gelöscht wird nichts – in der Projektzentrale steht, was zu tun ist.' : '');
+  }
+  if (e.wo === 'alt' && e.unterbrochen) return '⚠ ' + e.app + ': Dateien an zwei Orten – der Umzug in „' + ORDNER + '“ wurde unterbrochen. Es gilt noch ' +
+    altText + '. Nicht verwendet: ' + neuText + '.' + (pz ? ' Bitte in der Projektzentrale „Umzug erneut ausführen“.' : '');
+  if (e.wo === 'alt') return '⚠ ' + e.app + ': Dateien an zwei Orten. Es gilt noch ' + altText + ' – in „' + ORDNER + '“ liegt nur ' +
+    'eine Sicherung, eine leere Datei oder ein leerer Ordner, nicht die Datei selbst (vermutlich ein unvollständiger Umzug). Nicht verwendet: ' + neuText + '.' +
+    (pz ? ' Bitte in der Projektzentrale „Umzug erneut ausführen“.' : '');
+  return '⚠ ' + e.app + ': Dateien an zwei Orten. Es gilt ' + neuText + '. Nicht verwendet: ' + altText + '.' +
+    (e.altNeuer ? ' Die Datei ' + altOrt + ' ist neuer – vielleicht hat eine ältere App-Fassung dort gespeichert. Schließ alle Spektron-Tabs auf allen PCs und öffne sie neu.' : '') +
+    (pz ? ' Gelöscht wird nichts – in der Projektzentrale steht, was mit der Datei ' + altOrt + ' zu tun ist.' : '');
+}
+
+/** Für den Umzug (nur lesen): je Bereich, was am früheren Ort liegt und wohin es gehört. Leer für Projekte „Vor Spektron“. */
+async function umzugListe(projektDir){
+  if (!(await istSpektronProjekt(projektDir))) return [];
+  const liste = [];
+  for (const id of Object.keys(BEREICHE)){
+    const b = BEREICHE[id];
+    const eintraege = await passende(await unter(projektDir, b.alt, false), b);
+    if (eintraege.length) liste.push({ bereich: id, app: b.app, von: b.alt.join('/'), nach: [ORDNER].concat(b.neu).join('/'), eintraege });
+  }
+  return liste;
+}
+
+const api = Object.freeze({ VERSION, ORDNER, AB, UMSTELLUNG, MARKER, HINWEIS_DATEI, HINWEIS_TEXT, BEREICHE,
+  projektKey, projektNr, planHaupt, labelkitEigen, labelkitWahl, istSpektronProjekt, ort, umzugListe, spektronDir, unter, hauptDa, zweiOrte, zweiOrteText, datumText });
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.SpektronOrdner = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* SPEKTRON-ORDNER-ENDE */
+</script>
+<script>
+'use strict';
+const VERSION='0.1.0';
+const FORMAT='spektron-rundgang',FORMAT_VERSION=1;
+const APP_ORDNER='RundgangKit',DATEI='_Rundgang.json',VORHER='_Rundgang.vorher.json';
+const MAX_BREITE=4096;          // Arbeitskopie: höchstens 4096 × 2048 (das schaffen fast alle Grafikkarten, Handys und Remote Desktop)
+const VORSCHAU_BREITE=480;
+const JPG_QUALITAET=.86;
+const SO=globalThis.SpektronOrdner||null;
+const $=id=>document.getElementById(id);
+$('version').textContent='v'+VERSION;
+
+/* ---------- Pannellum aus dem eingebetteten Text starten (der Text dient auch für „Als Datei weitergeben“) ---------- */
+(function(){const s=document.createElement('script');s.textContent=$('pnQuelle').textContent;document.head.append(s);})();
+const WEBGL=(()=>{try{const c=document.createElement('canvas');return !!(c.getContext('webgl')||c.getContext('experimental-webgl'));}catch{return false;}})();
+
+/* ---------- Zustand ---------- */
+const S={
+  dir:null,            // Projektordner (FileSystemDirectoryHandle)
+  name:'',nr:'',
+  demo:false,
+  rg:null,             // Rundgang-Daten (wie _Rundgang.json)
+  dateiStand:null,     // lastModified der _Rundgang.json beim letzten Lesen/Schreiben (Schutz vor Überschreiben)
+  urls:new Map(),      // raumId → Objekt-URL der Arbeitskopie
+  vorschau:new Map(),  // raumId → Objekt-URL des Vorschaubilds
+  originale:new Map(), // relativer Pfad → File (nur gelesen)
+  fehlen:new Set(),    // raumId: Original nicht mehr im Ordner
+  probleme:[],         // gelbe Zeilen
+  insp:0,              // .insp-Dateien (nicht exportiert)
+  modus:'ansehen',
+  viewer:null,aktuell:null,
+  setzen:null,         // {ziel} – wartet auf Klick ins Bild
+  speichernTimer:null,gespeichertUm:null,speicherFehler:null
+};
+
+/* ---------- kleine Helfer ---------- */
+function melde(t,ms=5000){const m=$('melden');m.textContent=t;m.classList.add('auf');clearTimeout(melde.t);melde.t=setTimeout(()=>m.classList.remove('auf'),ms);}
+function arbeit(text,anteil){const a=$('arbeit');if(text==null){a.classList.remove('auf');return;}a.classList.add('auf');$('arbeitText').textContent=text;$('arbeitBalken').style.width=Math.round((anteil||0)*100)+'%';}
+const istProjekt=name=>/^\d{2}\.\d{2,6}(?:[\s_-]|$)/.test(String(name).normalize('NFC').trim());
+const projektNr=name=>SO?SO.projektNr(name):(String(name).match(/^\d{2}\.\d{2,6}/)||[''])[0];
+const gleichName=(a,b)=>String(a).normalize('NFC').toLowerCase()===String(b).normalize('NFC').toLowerCase();
+const titelAusDatei=p=>p.split('/').pop().replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim()||'Raum';
+const zahl=(x,d=0)=>Number.isFinite(+x)?+x:d;
+const r2=x=>Math.round(x*100)/100;
+function rueckLink(nr){const a=$('lnkRueck');a.href='../rueckmeldung/?app=rundgangkit&version='+encodeURIComponent(VERSION)+(nr?'&projekt='+encodeURIComponent(nr):'');}
+rueckLink('');
+async function ordnerFinden(dir,name){try{return await dir.getDirectoryHandle(name);}catch{}try{for await(const h of dir.values())if(h.kind==='directory'&&gleichName(h.name,name))return h;}catch{}return null;}
+async function dateiFinden(dir,name){try{return await dir.getFileHandle(name);}catch{return null;}}
+async function schreibe(dir,name,inhalt){const fh=await dir.getFileHandle(name,{create:true}),w=await fh.createWritable();try{await w.write(inhalt);await w.close();}catch(e){try{await w.abort();}catch{}throw e;}return fh;}
+
+/* ---------- Rundgang-Datei ---------- */
+function leererRundgang(){return{format:FORMAT,version:FORMAT_VERSION,app:'RundgangKit '+VERSION,projekt:S.nr||'',geaendert:null,zaehler:{raum:0,durchgang:0},start:null,raeume:[]};}
+/** Gelesene Datei prüfen und in die bekannte Form bringen. Unbekannte Felder bleiben erhalten. */
+function rundgangPruefen(o){
+  if(!o||typeof o!=='object'||o.format!==FORMAT)throw Error('Die Datei „'+DATEI+'“ ist keine RundgangKit-Datei.');
+  if(typeof o.version!=='number'||o.version>FORMAT_VERSION)throw Error('Die Rundgang-Datei stammt aus einer neueren RundgangKit-Fassung. Bitte RundgangKit neu laden (Strg + F5).');
+  o.zaehler=o.zaehler&&typeof o.zaehler==='object'?o.zaehler:{};
+  o.raeume=Array.isArray(o.raeume)?o.raeume.filter(r=>r&&typeof r.id==='string'&&typeof r.datei==='string'):[];
+  let maxR=0,maxD=0;
+  for(const r of o.raeume){
+    r.titel=String(r.titel||titelAusDatei(r.datei));r.blick=r.blick&&typeof r.blick==='object'?r.blick:{yaw:0,pitch:0,hfov:100};
+    r.durchgaenge=Array.isArray(r.durchgaenge)?r.durchgaenge.filter(d=>d&&typeof d.id==='string'&&typeof d.ziel==='string'):[];
+    maxR=Math.max(maxR,+(/^r(\d+)$/.exec(r.id)||[])[1]||0);for(const d of r.durchgaenge)maxD=Math.max(maxD,+(/^d(\d+)$/.exec(d.id)||[])[1]||0);
+  }
+  // Kennungen werden nie neu vergeben: der Zähler steht mindestens auf der höchsten vorhandenen Nummer
+  o.zaehler.raum=Math.max(zahl(o.zaehler.raum),maxR);o.zaehler.durchgang=Math.max(zahl(o.zaehler.durchgang),maxD);
+  return o;
+}
+const raum=id=>S.rg&&S.rg.raeume.find(r=>r.id===id)||null;
+/** Räume, die im Rundgang zu sehen sind: mit Arbeitskopie, kein Fehler, nicht ausgeblendet. */
+const sichtbar=()=>S.rg?S.rg.raeume.filter(r=>!r.aus&&!r.kein360&&S.urls.has(r.id)):[];
+function startRaum(){const v=sichtbar();return v.find(r=>r.id===S.rg.start)||v[0]||null;}
+
+/* ---------- Projekt öffnen ---------- */
+async function rkOrdner(anlegen){
+  if(!S.dir)return null;
+  const sp=await SO.spektronDir(S.dir,anlegen);if(!sp)return null;
+  try{return await sp.getDirectoryHandle(APP_ORDNER,{create:!!anlegen});}catch{return null;}
+}
+async function fotos360(anlegen){
+  let f=await ordnerFinden(S.dir,'Fotos');if(!f){if(!anlegen)return null;f=await S.dir.getDirectoryHandle('Fotos',{create:true});}
+  let d=await ordnerFinden(f,'360');if(!d&&anlegen)d=await f.getDirectoryHandle('360',{create:true});return d;
+}
+/** Alle JPGs unter Fotos/360 (bis 3 Ebenen tief, „_“-Ordner zählen nicht). Pfad relativ zu Fotos/360 mit „/“. */
+async function originaleLesen(){
+  S.originale=new Map();S.insp=0;
+  const d=await fotos360(false);if(!d)return false;
+  const lauf=async(dir,pfad,tiefe)=>{
+    const liste=[];for await(const h of dir.values())liste.push(h);
+    liste.sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
+    for(const h of liste){
+      if(h.kind==='directory'){if(tiefe<3&&!h.name.startsWith('_')&&!h.name.startsWith('.'))await lauf(h,pfad+h.name+'/',tiefe+1);continue;}
+      if(/\.jpe?g$/i.test(h.name)&&!h.name.startsWith('.'))S.originale.set(pfad+h.name,await h.getFile());
+      else if(/\.ins[pv]$/i.test(h.name))S.insp++;
+    }
+  };
+  await lauf(d,'',0);return true;
+}
+async function rundgangLesen(){
+  const rk=await rkOrdner(false);const fh=rk&&await dateiFinden(rk,DATEI);
+  if(!fh){S.rg=leererRundgang();S.dateiStand=null;return;}
+  const f=await fh.getFile();let o;
+  try{o=JSON.parse(await f.text());}catch{throw Error('Die Rundgang-Datei „_Spektron\\'+APP_ORDNER+'\\'+DATEI+'“ ist beschädigt. Im selben Ordner liegt „'+VORHER+'“ mit dem Stand davor.');}
+  S.rg=rundgangPruefen(o);S.dateiStand=f.lastModified;
+}
+/** Neue Fotos als Räume aufnehmen, geänderte merken. Gibt die Räume zurück, deren Arbeitskopie fehlt oder veraltet ist. */
+function abgleichen(){
+  const neu=[],rg=S.rg;S.fehlen=new Set();let geaendert=false;
+  const nachPfad=new Map(rg.raeume.map(r=>[r.datei.normalize('NFC').toLowerCase(),r]));
+  for(const [pfad,f] of S.originale){
+    let r=nachPfad.get(pfad.normalize('NFC').toLowerCase());
+    if(!r){r={id:'r'+(++rg.zaehler.raum),titel:titelAusDatei(pfad),datei:pfad,blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[]};rg.raeume.push(r);geaendert=true;}
+    const anders=!r.original||r.original.groesse!==f.size||r.original.geaendert!==f.lastModified;
+    if(anders||(!r.kopie&&!r.kein360))neu.push(r);
+  }
+  for(const r of rg.raeume){const pf=r.datei.normalize('NFC').toLowerCase();if(![...S.originale.keys()].some(p=>p.normalize('NFC').toLowerCase()===pf))S.fehlen.add(r.id);}
+  if(!rg.start&&rg.raeume.length){rg.start=rg.raeume[0].id;geaendert=true;}
+  return{neu,geaendert};
+}
+function originalZu(r){for(const [p,f] of S.originale)if(gleichName(p,r.datei))return f;return null;}
+
+/** Ein Foto einmal lesen: Seitenverhältnis prüfen, Arbeitskopie (≤ 4096 breit) und Vorschau als JPG. */
+async function verkleinern(file){
+  let bmp;try{bmp=await createImageBitmap(file);}catch{throw Error('lässt sich nicht lesen (kein gültiges JPG?)');}
+  try{
+    const w=bmp.width,h=bmp.height,ist360=Math.abs(w/h-2)<0.02;
+    if(!ist360)return{ist360,breite:w,hoehe:h};
+    const zb=Math.min(MAX_BREITE,w),zh=Math.round(zb/2);
+    const male=(b,hh)=>{const c=document.createElement('canvas');c.width=b;c.height=hh;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,b,hh);
+      return new Promise((ok,nein)=>c.toBlob(bl=>{c.width=c.height=0;bl?ok(bl):nein(Error('Bild konnte nicht gespeichert werden'));},'image/jpeg',JPG_QUALITAET));};
+    const kopie=await male(zb,zh),vorschau=await male(VORSCHAU_BREITE,VORSCHAU_BREITE/2);
+    return{ist360,breite:w,hoehe:h,kopie,vorschau,kb:zb,kh:zh};
+  }finally{bmp.close();}
+}
+async function kopienMachen(liste){
+  if(!liste.length)return;
+  const rk=await rkOrdner(true),bd=await rk.getDirectoryHandle('Bilder',{create:true}),vd=await rk.getDirectoryHandle('Vorschau',{create:true});
+  let i=0;
+  for(const r of liste){
+    i++;arbeit(`360°-Foto ${i} von ${liste.length} wird vorbereitet … (${r.datei})`,(i-1)/liste.length);
+    const f=originalZu(r);if(!f)continue;
+    try{
+      const v=await verkleinern(f);
+      r.original={groesse:f.size,geaendert:f.lastModified,breite:v.breite,hoehe:v.hoehe};
+      if(!v.ist360){r.kein360=true;delete r.kopie;continue;}
+      delete r.kein360;
+      await schreibe(bd,r.id+'.jpg',v.kopie);await schreibe(vd,r.id+'.jpg',v.vorschau);
+      r.kopie={breite:v.kb,hoehe:v.kh,datei:'Bilder/'+r.id+'.jpg'};
+      for(const m of [S.urls,S.vorschau]){const u=m.get(r.id);if(u)URL.revokeObjectURL(u);m.delete(r.id);}
+    }catch(e){S.probleme.push(`„${r.datei}“ ${e.message||e}`);}
+  }
+  arbeit(`Fertig: ${liste.length} Foto${liste.length===1?'':'s'} vorbereitet`,1);
+}
+async function bilderLaden(){
+  const rk=await rkOrdner(false);if(!rk)return;
+  const bd=await ordnerFinden(rk,'Bilder'),vd=await ordnerFinden(rk,'Vorschau');
+  for(const r of S.rg.raeume){
+    if(!r.kopie||r.kein360)continue;
+    if(!S.urls.has(r.id)){const fh=bd&&await dateiFinden(bd,r.id+'.jpg');if(fh)S.urls.set(r.id,URL.createObjectURL(await fh.getFile()));else{delete r.kopie;}}
+    if(!S.vorschau.has(r.id)){const fh=vd&&await dateiFinden(vd,r.id+'.jpg');if(fh)S.vorschau.set(r.id,URL.createObjectURL(await fh.getFile()));}
+  }
+}
+function allesLeeren(){
+  for(const m of [S.urls,S.vorschau]){for(const u of m.values())URL.revokeObjectURL(u);m.clear();}
+  viewerZu();S.rg=null;S.dir=null;S.demo=false;S.probleme=[];S.fehlen=new Set();S.originale=new Map();S.setzen=null;S.aktuell=null;S.gespeichertUm=null;S.speicherFehler=null;
+}
+async function projektOeffnen(dir){
+  allesLeeren();
+  if(!SO){startZeigen({titel:'Fehler',text:'Ein Teil der App fehlt (spektron-ordner.js). Bitte RundgangKit neu laden.',knoepfe:[]});return false;}
+  if(!istProjekt(dir.name)&&!(await ordnerFinden(dir,'_Spektron'))){
+    startZeigen({eyebrow:'Ordner',titel:dir.name,text:'Das ist kein Projektordner. Wähl den Ordner eines Projekts – sein Name beginnt mit der Projektnummer, z. B. „26.0123 Musterstraße Musterstadt Dr. Ka“.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});return false;}
+  if(!(await SO.istSpektronProjekt(dir))){
+    kopfFuellen(dir.name,'');
+    startZeigen({eyebrow:'Projekt',titel:dir.name,text:'Das ist ein Projekt aus der Zeit vor Spektron. RundgangKit arbeitet nur in Spektron-Projekten (ab 26.0560) – oder in älteren Projekten, die in der Projektzentrale mit „In Spektron übernehmen“ übernommen wurden.',knoepfe:[K.ordner,K.beispiel]});return false;}
+  S.dir=dir;S.name=dir.name;S.nr=projektNr(dir.name);kopfFuellen(dir.name,'Wird gelesen …');
+  try{
+    arbeit('Projekt wird gelesen …',0);
+    await rundgangLesen();
+    const hatOrdner=await originaleLesen();
+    await bilderLaden();                       // fehlt eine Arbeitskopie, wird sie unten neu gemacht
+    const {neu,geaendert:neuDa}=abgleichen();
+    if(neu.length){await kopienMachen(neu);await bilderLaden();}
+    if(neu.length||neuDa)await speichernJetzt();
+    arbeit(null);
+    projektInUrl(dir.name);
+    if(!hatOrdner||!S.rg.raeume.length){leerZeigen(hatOrdner);return true;}
+    $('start').classList.add('weg');
+    rundgangZeigen();
+    return true;
+  }catch(e){
+    arbeit(null);
+    startZeigen({eyebrow:'Projekt',titel:dir.name,text:'Das Projekt lässt sich nicht öffnen: '+(e&&e.message||e),knoepfe:[K.ordner,K.beispiel]});return false;
+  }
+}
+function leerZeigen(hatOrdner){
+  seiteFuellen();
+  startZeigen({eyebrow:'Projekt',titel:S.name,
+    text:(hatOrdner?'Im Ordner „Fotos\\360“ liegen noch keine 360°-Fotos.':'In diesem Projekt gibt es noch keinen Ordner „Fotos\\360“.')+
+      '\n\nSo geht es: In Insta360 Studio die Aufnahmen als 360°-JPG exportieren (das flache Panorama-Format, nicht .insp) und mit „360°-Fotos hinzufügen …“ übernehmen – oder selbst in den Ordner „Fotos\\360“ legen und auf „Neu einlesen“ klicken.'+
+      (S.insp?`\n\nIm Ordner liegen ${S.insp} Datei${S.insp===1?'':'en'} im Kameraformat (.insp/.insv) – die kann der Browser nicht lesen, bitte zuerst als JPG exportieren.`:''),
+    knoepfe:[{text:'360°-Fotos hinzufügen …',primary:true,aktion:()=>$('fotoWahl').click()},{text:'Neu einlesen',aktion:()=>neuEinlesen()},K.ordner]});
+}
+async function neuEinlesen(){if(S.dir){const d=S.dir;await projektOeffnen(d);}}
+
+/** Gewählte Fotos nach „Fotos/360“ kopieren (nie überschreiben), dann neu einlesen. */
+async function fotosHinzufuegen(files){
+  if(!S.dir||S.demo){melde('Bitte zuerst einen Projektordner öffnen.');return;}
+  if(!(await schreibrecht(S.dir,true))){melde('Ohne Schreibzugriff kann RundgangKit keine Fotos in den Projektordner kopieren.',8000);return;}
+  const ziel=await fotos360(true),nichtJpg=[];let n=0,gleich=0,i=0;
+  for(const f of files){
+    i++;arbeit(`Foto ${i} von ${files.length} wird in „Fotos\\360“ kopiert …`,(i-1)/files.length);
+    if(!/\.jpe?g$/i.test(f.name)){nichtJpg.push(`„${f.name}“ ist kein JPG und wurde nicht übernommen.`);continue;}
+    let name=f.name,k=1;
+    for(;;){const da=await dateiFinden(ziel,name);if(!da)break;const df=await da.getFile();if(df.size===f.size){name=null;break;}k++;name=f.name.replace(/(\.[^.]+)$/,` (${k})$1`);}
+    if(!name){gleich++;continue;}
+    const w=await (await ziel.getFileHandle(name,{create:true})).createWritable();
+    try{await w.write(f);await w.close();}catch(e){try{await w.abort();}catch{}arbeit(null);melde('Kopieren fehlgeschlagen: '+(e.message||e),9000);return;}
+    n++;
+  }
+  arbeit(null);
+  await neuEinlesen();
+  if(nichtJpg.length){S.probleme.push(...nichtJpg);seiteFuellen();}
+  melde(`${n} Foto${n===1?'':'s'} übernommen`+(gleich?`, ${gleich} war${gleich===1?'':'en'} schon da`:'')+'.');
+}
+$('fotoWahl').onchange=e=>{const l=[...e.target.files];e.target.value='';if(l.length)fotosHinzufuegen(l);};
+
+/* ---------- Speichern ---------- */
+async function schreibrecht(h,fragen){const o={mode:'readwrite'};try{if(!h.queryPermission||await h.queryPermission(o)==='granted')return true;return !!(fragen&&h.requestPermission)&&await h.requestPermission(o)==='granted';}catch{return false;}}
+function speichern(){if(S.demo){standZeigen();return;}clearTimeout(S.speichernTimer);S.speichernTimer=setTimeout(()=>speichernJetzt().catch(()=>{}),700);standZeigen('wird gespeichert …');}
+async function speichernJetzt(){
+  clearTimeout(S.speichernTimer);if(S.demo||!S.dir||!S.rg)return;
+  try{
+    const rk=await rkOrdner(true);
+    const alt=await dateiFinden(rk,DATEI);
+    if(alt){
+      const af=await alt.getFile();
+      // Jemand anderes (anderer PC, zweites Fenster) hat seit unserem Lesen gespeichert → nicht überschreiben
+      if(S.dateiStand!=null&&af.lastModified!==S.dateiStand){S.speicherFehler='anders';standZeigen();
+        startZeigen({eyebrow:'Nicht gespeichert',titel:'Der Rundgang wurde inzwischen woanders geändert',text:'Jemand hat den Rundgang dieses Projekts an einem anderen PC oder in einem anderen Fenster gespeichert, nachdem du ihn hier geöffnet hast. Damit nichts verloren geht, speichert RundgangKit deine letzte Änderung nicht.\n\nLade das Projekt neu und mach die Änderung dann noch einmal.',knoepfe:[{text:'Projekt neu laden',primary:true,aktion:()=>neuEinlesen()}]});
+        return;}
+      await schreibe(rk,VORHER,await af.text());
+    }
+    S.rg.app='RundgangKit '+VERSION;S.rg.projekt=S.nr;S.rg.geaendert=new Date().toISOString();
+    const fh=await schreibe(rk,DATEI,JSON.stringify(S.rg,null,1));
+    S.dateiStand=(await fh.getFile()).lastModified;S.gespeichertUm=new Date();S.speicherFehler=null;
+  }catch(e){S.speicherFehler=e&&e.message||String(e);melde('Speichern fehlgeschlagen: '+S.speicherFehler,9000);}
+  standZeigen();
+}
+function standZeigen(text){
+  const el=$('stand');if(!el)return;
+  if(S.demo){el.textContent='Beispiel – Änderungen werden nicht gespeichert.';return;}
+  if(text){el.textContent=text;return;}
+  if(S.speicherFehler==='anders'){el.textContent='Nicht gespeichert – bitte Projekt neu laden.';return;}
+  if(S.speicherFehler){el.textContent='Nicht gespeichert: '+S.speicherFehler;return;}
+  el.textContent=S.gespeichertUm?'Gespeichert um '+S.gespeichertUm.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'Alles gespeichert.';
+}
+function geaendert(){speichern();viewerNeu();seiteFuellen();}
+
+/* ---------- 360°-Ansicht ---------- */
+function viewerZu(){if(S.viewer){try{S.viewer.destroy();}catch{}S.viewer=null;}$('pano').innerHTML='';}
+function durchgangHotspot(r,d){
+  const z=raum(d.ziel);
+  return{id:d.id,pitch:zahl(d.pitch),yaw:zahl(d.yaw),cssClass:'durchgang',
+    createTooltipFunc:(div)=>{div.dataset.id=d.id;const k=document.createElement('div');k.className='kreis';k.textContent='➜';const s=document.createElement('div');s.className='schild';s.textContent=z?z.titel:'(Raum fehlt)';div.append(k,s);div.title=z?'Nach „'+z.titel+'“':'';},
+    clickHandlerFunc:(ev)=>{ev&&ev.stopPropagation&&ev.stopPropagation();durchgangKlick(r,d,ev);}};
+}
+function viewerNeu(blick){
+  if(!WEBGL)return;
+  const v=sichtbar();
+  if(!v.length){viewerZu();return;}
+  let aktuell=S.aktuell&&v.find(r=>r.id===S.aktuell)?S.aktuell:startRaum().id;
+  if(!blick&&S.viewer&&S.viewer.getScene&&S.viewer.getScene()===aktuell)blick={yaw:S.viewer.getYaw(),pitch:S.viewer.getPitch(),hfov:S.viewer.getHfov()};
+  viewerZu();
+  const scenes={};
+  for(const r of v){
+    const b=r.blick||{};
+    scenes[r.id]={type:'equirectangular',panorama:S.urls.get(r.id),title:r.titel,yaw:zahl(b.yaw),pitch:zahl(b.pitch),hfov:zahl(b.hfov,100)||100,
+      hotSpots:r.durchgaenge.filter(d=>v.some(x=>x.id===d.ziel)||S.modus==='bearbeiten').map(d=>durchgangHotspot(r,d))};
+  }
+  if(blick)Object.assign(scenes[aktuell],{yaw:blick.yaw,pitch:blick.pitch,hfov:blick.hfov});
+  S.aktuell=aktuell;
+  S.viewer=pannellum.viewer('pano',{default:{firstScene:aktuell,sceneFadeDuration:blick?0:500,autoLoad:true,compass:false,showFullscreenCtrl:true,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',loadButtonLabel:'Laden',bylineLabel:'',genericWebGLError:'Dieser Browser kann keine 360°-Bilder zeigen (WebGL fehlt).',textureSizeError:'Das Bild ist für diese Grafikkarte zu groß (höchstens %s Bildpunkte breit).',iOS8WebGLError:'Bitte ein neueres Gerät benutzen.',unknownError:'Unbekannter Fehler – Bild bitte neu einlesen.',noPanoramaError:'Kein Bild angegeben.',fileAccessError:'Bild nicht lesbar.',malformedURLError:'Bildadresse ungültig.',twoTouchActivate:'Mit zwei Fingern bewegen',twyTouchActivate:'Mit zwei Fingern bewegen',ctrlZoomActivate:'Strg + Mausrad zum Zoomen',cmdZoomActivate:'⌘ + Mausrad zum Zoomen'}},scenes});
+  S.viewer.on('scenechange',id=>{S.aktuell=id;S.setzen=null;setzenAnzeigen();menueZu();seiteFuellen();});
+  S.viewer.on('error',t=>melde('Anzeige: '+t,8000));
+}
+function zuRaum(id){if(!S.viewer||!raum(id))return;if(S.viewer.getScene()===id){const b=raum(id).blick||{};S.viewer.lookAt(zahl(b.pitch),zahl(b.yaw),zahl(b.hfov,100)||100,600);return;}S.viewer.loadScene(id);}
+
+/* Klick ins Bild: im Bearbeiten-Modus nach „Durchgang setzen“ den Durchgang anlegen (nur echte Klicks, kein Ziehen) */
+let druck=null;
+$('pano').addEventListener('pointerdown',e=>{druck={x:e.clientX,y:e.clientY};},true);
+$('pano').addEventListener('pointerup',e=>{
+  const d=druck;druck=null;if(!d||!S.setzen||!S.viewer)return;
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;
+  if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.pnlm-controls-container')))return;
+  const [pitch,yaw]=S.viewer.mouseEventToCoords(e);durchgangAnlegen(S.setzen.ziel,pitch,yaw);
+},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.setzen){S.setzen=null;setzenAnzeigen();}menueZu();}});
+function setzenStarten(ziel){if(!ziel)return;S.setzen={ziel};setzenAnzeigen();}
+function setzenAnzeigen(){
+  const h=$('hinweis');$('bild').classList.toggle('setzen',!!S.setzen);
+  if(!S.setzen){h.classList.remove('auf');return;}
+  h.textContent='';h.append(`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“ (Esc bricht ab)`);
+  const b=document.createElement('button');b.textContent='Abbrechen';b.onclick=()=>{S.setzen=null;setzenAnzeigen();};h.append(b);h.classList.add('auf');
+}
+function durchgangAnlegen(ziel,pitch,yaw){
+  const r=raum(S.aktuell);if(!r)return;
+  const d={id:'d'+(++S.rg.zaehler.durchgang),ziel,pitch:r2(pitch),yaw:r2(yaw)};
+  r.durchgaenge.push(d);S.setzen=null;setzenAnzeigen();geaendert();
+  const z=raum(ziel),rueck=z&&z.durchgaenge.some(x=>x.ziel===r.id);
+  melde(`Durchgang nach „${z.titel}“ gesetzt.`+(rueck?'':` Tipp: Setz in „${z.titel}“ auch den Weg zurück.`),6000);
+}
+function durchgangKlick(r,d,ev){
+  if(S.modus!=='bearbeiten'){if(raum(d.ziel)&&sichtbar().some(x=>x.id===d.ziel))zuRaum(d.ziel);return;}
+  const m=$('menue'),z=raum(d.ziel);m.textContent='';
+  const t=document.createElement('b');t.textContent='Durchgang nach „'+(z?z.titel:'?')+'“';m.append(t);
+  const knopf=(text,fn,kl)=>{const b=document.createElement('button');b.type='button';b.textContent=text;if(kl)b.className=kl;b.onclick=()=>{menueZu();fn();};m.append(b);};
+  if(z&&sichtbar().some(x=>x.id===z.id))knopf('Hingehen',()=>zuRaum(z.id));
+  knopf('Neu setzen (in die Tür klicken)',()=>{r.durchgaenge=r.durchgaenge.filter(x=>x.id!==d.id);geaendert();setzenStarten(d.ziel);});
+  knopf('Löschen',()=>{r.durchgaenge=r.durchgaenge.filter(x=>x.id!==d.id);geaendert();melde('Durchgang gelöscht.');},'weg');
+  const b=$('bild').getBoundingClientRect(),x=(ev&&ev.clientX||b.left+b.width/2)-b.left,y=(ev&&ev.clientY||b.top+b.height/2)-b.top;
+  m.style.left=Math.min(x+10,b.width-220)+'px';m.style.top=Math.min(y+10,b.height-170)+'px';m.classList.add('auf');
+}
+function menueZu(){$('menue').classList.remove('auf');}
+$('bild').addEventListener('pointerdown',e=>{if(!e.target.closest('#menue')&&!e.target.closest('.durchgang'))menueZu();});
+
+/* ---------- Seitenfeld ---------- */
+function el(tag,attr={},...kinder){const e=document.createElement(tag);for(const [k,v] of Object.entries(attr)){if(k==='onclick'||k==='onchange'||k==='oninput')e[k]=v;else if(k==='text')e.textContent=v;else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v);}e.append(...kinder.filter(x=>x!=null));return e;}
+function seiteFuellen(){
+  const s=$('seite');s.textContent='';
+  if(!S.rg){s.append(el('p',{class:'leise',text:'Noch kein Projekt offen.'}));return;}
+  const bearb=S.modus==='bearbeiten',r=raum(S.aktuell),v=sichtbar();
+  // gelbe Zeilen
+  const gelb=[...S.probleme];
+  const kein=S.rg.raeume.filter(x=>x.kein360);if(kein.length)gelb.push(`${kein.length===1?'Ein Foto ist':kein.length+' Fotos sind'} kein 360°-Foto (Seitenverhältnis nicht 2 : 1): ${kein.map(x=>'„'+x.datei+'“').join(', ')}. Bitte in Insta360 Studio als 360°-JPG exportieren.`);
+  const fehlt=S.rg.raeume.filter(x=>S.fehlen.has(x.id)&&!x.aus);if(fehlt.length)gelb.push(`Original nicht mehr in „Fotos\\360“: ${fehlt.map(x=>'„'+x.datei+'“').join(', ')}. Der Raum bleibt mit seiner Arbeitskopie im Rundgang – ausblenden geht unter „Bearbeiten“.`);
+  if(S.insp)gelb.push(`${S.insp} Datei${S.insp===1?'':'en'} im Kameraformat (.insp/.insv) in „Fotos\\360“ – die kann RundgangKit nicht lesen. Bitte in Insta360 Studio als JPG exportieren.`);
+  for(const t of gelb)s.append(el('div',{class:'gelb',text:t}));
+  if(!WEBGL)s.append(el('div',{class:'gelb',text:'Dieser Browser oder PC kann keine 360°-Bilder zeigen (WebGL fehlt). Bitte Edge oder Chrome mit eingeschalteter Hardwarebeschleunigung benutzen.'}));
+  if(bearb&&r){
+    s.append(el('h3',{text:'Dieser Raum'}));
+    const inp=el('input',{type:'text',value:r.titel,'aria-label':'Name des Raums',id:'raumName'});
+    inp.onchange=()=>{const t=inp.value.trim();if(!t){inp.value=r.titel;return;}r.titel=t.slice(0,80);geaendert();};
+    s.append(el('label',{class:'feld',for:'raumName',text:'Name'}),inp);
+    s.append(el('div',{class:'leise',text:'Foto: Fotos\\360\\'+r.datei.replace(/\//g,'\\')}));
+    s.append(el('div',{class:'reihe'},
+      el('button',{class:'btn klein',type:'button',id:'bBlick',title:'Der Rundgang öffnet diesen Raum künftig mit genau dieser Blickrichtung',onclick:()=>{if(!S.viewer)return;r.blick={yaw:r2(S.viewer.getYaw()),pitch:r2(S.viewer.getPitch()),hfov:r2(S.viewer.getHfov())};speichern();seiteFuellen();melde('Startblick für „'+r.titel+'“ gespeichert.');}},'Startblick: so wie jetzt'),
+      S.rg.start===r.id?el('span',{class:'marke',text:'Rundgang beginnt hier'}):el('button',{class:'btn klein',type:'button',id:'bStart',onclick:()=>{S.rg.start=r.id;speichern();seiteFuellen();}},'Rundgang beginnt hier')));
+    s.append(el('h3',{text:'Durchgänge von hier'}));
+    const andere=v.filter(x=>x.id!==r.id);
+    if(!andere.length)s.append(el('p',{class:'leise',text:'Für Durchgänge braucht es mindestens zwei Räume.'}));
+    else{
+      const sel=el('select',{id:'zielWahl','aria-label':'Ziel des Durchgangs'},el('option',{value:'',text:'Durchgang setzen nach …'}),...andere.map(x=>el('option',{value:x.id,text:x.titel})));
+      sel.onchange=()=>{const z=sel.value;sel.value='';if(z)setzenStarten(z);};
+      s.append(sel,el('p',{class:'leise',text:'Ziel wählen, dann im Bild auf die Tür oder den Durchgang klicken.'}));
+    }
+    for(const d of r.durchgaenge){const z=raum(d.ziel);
+      s.append(el('div',{class:'dg'},el('span',{text:'➜ '+(z?z.titel:'(Raum fehlt)')+(z&&!v.includes(z)?' (ausgeblendet)':'')}),
+        el('button',{class:'btn klein',type:'button',title:'Im Bild zeigen',onclick:()=>S.viewer.lookAt(d.pitch,d.yaw,S.viewer.getHfov(),500)},'zeigen'),
+        el('button',{class:'btn klein',type:'button',title:'Durchgang löschen',onclick:()=>{r.durchgaenge=r.durchgaenge.filter(x=>x.id!==d.id);geaendert();}},'löschen')));}
+  }
+  s.append(el('h3',{text:bearb?'Alle Räume (Reihenfolge, ein-/ausblenden)':'Räume'}));
+  const liste=bearb?S.rg.raeume:v;
+  if(!liste.length)s.append(el('p',{class:'leise',text:'Noch keine Räume.'}));
+  liste.forEach((x,i)=>{
+    const hat=v.includes(x);
+    const zeile=el('div',{class:'raum'+(x.id===S.aktuell?' akt':'')+(hat?'':' aus'),'data-id':x.id,title:hat?'Diesen Raum ansehen':''},
+      S.vorschau.has(x.id)?el('img',{src:S.vorschau.get(x.id),alt:''}):el('img',{alt:''}),
+      el('div',{class:'t'},el('b',{text:x.titel}),el('span',{text:x.kein360?'kein 360°-Foto':!S.urls.has(x.id)?'Bild fehlt – neu einlesen':x.aus?'ausgeblendet':`${x.durchgaenge.length} Durchg${x.durchgaenge.length===1?'ang':'änge'}`+(S.rg.start===x.id?' · Start':'')})));
+    if(hat)zeile.onclick=e=>{if(e.target.closest('button'))return;zuRaum(x.id);};
+    if(bearb){
+      const pf=el('div',{class:'pf'},
+        el('button',{type:'button',title:'nach oben',disabled:i===0,onclick:()=>{const a=S.rg.raeume;[a[i-1],a[i]]=[a[i],a[i-1]];speichern();seiteFuellen();}},'▲'),
+        el('button',{type:'button',title:'nach unten',disabled:i===liste.length-1,onclick:()=>{const a=S.rg.raeume;[a[i+1],a[i]]=[a[i],a[i+1]];speichern();seiteFuellen();}},'▼'));
+      const aus=el('button',{class:'btn klein',type:'button',disabled:!!x.kein360||!S.urls.has(x.id),onclick:()=>{x.aus=!x.aus;if(!x.aus)delete x.aus;if(S.rg.start===x.id&&x.aus)S.rg.start=(sichtbar()[0]||{}).id||null;geaendert();}},x.aus?'einblenden':'ausblenden');
+      zeile.append(aus,pf);
+    }
+    s.append(zeile);
+  });
+  if(!S.demo){
+    s.append(el('h3',{text:'Fotos'}),el('div',{class:'reihe'},
+      el('button',{class:'btn klein',type:'button',onclick:()=>$('fotoWahl').click()},'360°-Fotos hinzufügen …'),
+      el('button',{class:'btn klein',type:'button',onclick:()=>neuEinlesen()},'Neu einlesen')),
+      el('p',{class:'leise',text:'Die Originale liegen in „Fotos\\360“ und bleiben unverändert. RundgangKit arbeitet mit verkleinerten Kopien (höchstens 4096 Bildpunkte breit) im Ordner „_Spektron“.'}));
+  }
+  if(!bearb&&v.length>1&&!v.some(x=>x.durchgaenge.length))s.append(el('div',{class:'gelb',text:'Noch keine Durchgänge. Klick oben auf „Bearbeiten“, um die Räume miteinander zu verbinden.'}));
+  s.append(el('div',{id:'stand'}));standZeigen();
+}
+function kopfFuellen(name,info){$('pName').textContent=name||'–';$('pInfo').textContent=info||'';rueckLink(name&&istProjekt(name)?projektNr(name):'');document.title=(name?name+' – ':'')+'RundgangKit';}
+function rundgangZeigen(){
+  const v=sichtbar(),n=S.rg.raeume.length;
+  kopfFuellen(S.demo?'Beispiel-Rundgang':S.name,`${v.length} ${v.length===1?'Raum':'Räume'} im Rundgang`+(n>v.length?` · ${n-v.length} weitere ohne Bild oder ausgeblendet`:''));
+  $('weitergeben').disabled=!v.length;
+  if(!v.length){seiteFuellen();viewerZu();startZeigen({eyebrow:'Projekt',titel:S.name,text:'Es gibt noch keinen Raum, der gezeigt werden kann. Sieh dir die gelben Hinweise rechts an.',knoepfe:[{text:'360°-Fotos hinzufügen …',primary:true,aktion:()=>$('fotoWahl').click()},{text:'Neu einlesen',aktion:()=>neuEinlesen()}]});return;}
+  $('start').classList.add('weg');
+  S.aktuell=null;viewerNeu();seiteFuellen();
+}
+
+/* ---------- Modus ---------- */
+function modus(m){
+  S.modus=m;$('mAnsehen').classList.toggle('an',m==='ansehen');$('mBearbeiten').classList.toggle('an',m==='bearbeiten');
+  $('mAnsehen').setAttribute('aria-pressed',m==='ansehen');$('mBearbeiten').setAttribute('aria-pressed',m==='bearbeiten');
+  S.setzen=null;setzenAnzeigen();menueZu();if(S.rg){viewerNeu();seiteFuellen();}
+}
+$('mAnsehen').onclick=()=>modus('ansehen');$('mBearbeiten').onclick=()=>modus('bearbeiten');
+
+/* ---------- Ordner wählen / aus der Projektzentrale ---------- */
+function suiteDb(){return new Promise((ok,nein)=>{const r=indexedDB.open('mosaik-suite',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>nein(r.error);});}
+async function archiv(){try{const db=await suiteDb();try{return await new Promise((ok,nein)=>{const r=db.transaction('kv').objectStore('kv').get('archiv');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>nein(r.error);});}finally{db.close();}}catch{return null;}}
+async function ordnerOeffnen(){
+  if(!window.showDirectoryPicker){melde('Dieser Browser kann keine Ordner öffnen. Bitte Edge oder Chrome am PC benutzen.',8000);return;}
+  let dir;const root=await archiv();
+  try{dir=await window.showDirectoryPicker({mode:'readwrite',id:'rundgangkit',...(root?{startIn:root}:{})});}catch(e){if(e&&e.name==='AbortError')return;try{dir=await window.showDirectoryPicker({mode:'readwrite',id:'rundgangkit'});}catch{return;}}
+  modus('ansehen');await projektOeffnen(dir);
+}
+function projektAusUrl(){try{const h=new URLSearchParams(location.hash.slice(1)).get('projekt');return h??new URLSearchParams(location.search).get('projekt');}catch{return null;}}
+function projektInUrl(name){
+  try{const u=new URL(location.href),teile=u.hash.slice(1).split('&').filter(t=>t&&!new URLSearchParams(t).has('projekt'));teile.push('projekt='+encodeURIComponent(name));u.searchParams.delete('projekt');u.hash=teile.join('&');
+    if(u.href!==location.href)history.replaceState(history.state,'',u);}catch{}
+}
+let zentraleLauf=0;
+async function ausZentrale(name){
+  const lauf=++zentraleLauf;allesLeeren();kopfFuellen(name,'');seiteFuellen();
+  startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Wird geöffnet …',knoepfe:[]});
+  const root=await archiv();if(lauf!==zentraleLauf)return;
+  if(!root){startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Archivordner ist in diesem Browser noch nicht bekannt. Öffne ihn einmal in der Projektzentrale – oder wähl hier den Projektordner selbst.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});return;}
+  const go=async()=>{
+    let dir;try{dir=await root.getDirectoryHandle(name);}
+    catch(e){if(lauf!==zentraleLauf)return;startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:e&&e.name==='NotFoundError'?`Im Archivordner „${root.name}“ gibt es keinen Ordner „${name}“ (mehr). Wurde er umbenannt?`:`Der Archivordner lässt sich nicht lesen: ${e&&e.message||e}`,knoepfe:[{...K.ordner,primary:true},K.beispiel]});return;}
+    if(lauf===zentraleLauf){modus('ansehen');await projektOeffnen(dir);}
+  };
+  if(await schreibrecht(root,false)){if(lauf===zentraleLauf)await go();return;}
+  if(lauf!==zentraleLauf)return;
+  startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Browser möchte einmal bestätigt haben, dass RundgangKit im Archivordner lesen und speichern darf. RundgangKit schreibt nur in „Fotos\\360“ (wenn du Fotos hinzufügst) und in „_Spektron\\RundgangKit“.',
+    knoepfe:[{text:`Projekt ${name} öffnen`,primary:true,id:'sErlauben',aktion:async()=>{if(await schreibrecht(root,true))await go();else melde('Ohne Zugriff auf den Archivordner kann RundgangKit das Projekt nicht öffnen. Du kannst es erneut versuchen oder den Projektordner selbst wählen.',9000);}},K.beispiel]});
+}
+addEventListener('hashchange',()=>{const n=projektAusUrl();if(n&&!(S.dir&&n===S.name))ausZentrale(n);});
+
+/* ---------- Startfeld ---------- */
+const K={ordner:{text:'Projektordner öffnen',aktion:()=>ordnerOeffnen()},beispiel:{text:'Beispiel ansehen',aktion:()=>beispielZeigen()}};
+function startZeigen({eyebrow='',titel,text,knoepfe}){
+  $('sEyebrow').hidden=!eyebrow;$('sEyebrow').textContent=eyebrow;$('sTitel').textContent=titel;$('sText').textContent=text;
+  const box=$('sKnoepfe');box.textContent='';
+  for(const k of knoepfe){const b=document.createElement(k.href?'a':'button');b.className='btn'+(k.primary?' primary':'');b.textContent=k.text;if(k.id)b.id=k.id;
+    if(k.href){b.href=k.href;b.target=k.target||'_blank';b.rel='noopener';}else{b.type='button';b.onclick=k.aktion;}box.append(b);}
+  $('start').classList.remove('weg');$('weitergeben').disabled=true;
+}
+$('ordner').onclick=()=>ordnerOeffnen();
+
+/* ---------- Beispiel (zwei gezeichnete Räume, nichts wird gespeichert) ---------- */
+function beispielBild(name,farbe,tuer){
+  const w=2048,h=1024,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#f6f3ec');g.addColorStop(.62,farbe);g.addColorStop(.63,'#8a7a66');g.addColorStop(1,'#5d5040');x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=3;for(let i=0;i<4;i++){const px=i*w/4+w/8;x.beginPath();x.moveTo(px,h*.2);x.lineTo(px,h*.63);x.stroke();}
+  x.fillStyle='#6b4f35';x.fillRect(tuer*w-60,h*.34,120,h*.29);x.fillStyle='#f0d9a8';x.fillRect(tuer*w+38,h*.48,10,10);
+  x.fillStyle='#21303e';x.font='bold 64px sans-serif';x.textAlign='center';for(const px of [w*.25,w*.75])x.fillText(name,px,h*.3);
+  x.font='28px sans-serif';x.fillText('Beispiel – kein echtes Foto',w*.5,h*.9);
+  return new Promise(ok=>c.toBlob(b=>ok(b),'image/jpeg',.85));
+}
+async function beispielZeigen(){
+  allesLeeren();S.demo=true;S.name='Beispiel-Rundgang';S.nr='';
+  const rg=leererRundgang();rg.zaehler={raum:2,durchgang:2};rg.start='r1';
+  rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],kopie:{}},
+             {id:'r2',titel:'Flur (Beispiel)',datei:'Flur.jpg',blick:{yaw:180,pitch:0,hfov:100},durchgaenge:[{id:'d2',ziel:'r1',pitch:-2,yaw:-90}],kopie:{}}];
+  S.rg=rg;
+  const b1=await beispielBild('Küche','#e9d9c0',.5),b2=await beispielBild('Flur','#d5e2ee',.25);
+  S.urls.set('r1',URL.createObjectURL(b1));S.urls.set('r2',URL.createObjectURL(b2));S.vorschau.set('r1',S.urls.get('r1'));S.vorschau.set('r2',S.urls.get('r2'));
+  rundgangZeigen();
+}
+
+/* ---------- Als Datei weitergeben ---------- */
+const blobZuDataUrl=b=>new Promise((ok,nein)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>nein(r.error);r.readAsDataURL(b);});
+const htmlText=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/** Baut den Rundgang als eigenständige HTML-Datei: Pannellum, Bilder (Arbeitskopien) und Räume stecken darin. */
+async function weitergabeBauen(){
+  const v=sichtbar();const raeume=[];
+  let i=0;for(const r of v){i++;arbeit(`Bild ${i} von ${v.length} wird eingepackt …`,(i-1)/v.length);
+    const blob=await (await fetch(S.urls.get(r.id))).blob();
+    raeume.push({id:r.id,titel:r.titel,bild:await blobZuDataUrl(blob),blick:r.blick,durchgaenge:r.durchgaenge.filter(d=>v.some(x=>x.id===d.ziel)).map(d=>({ziel:d.ziel,pitch:d.pitch,yaw:d.yaw}))});}
+  const titel=S.demo?'Beispiel-Rundgang':S.name;
+  const daten={titel,start:startRaum().id,stand:new Date().toLocaleDateString('de-DE'),raeume};
+  const json=JSON.stringify(daten).replace(/</g,'\\u003c');
+  const css=$('pnStil').textContent,js=$('pnQuelle').textContent;
+  const html=`<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${htmlText(titel)} – 360°-Rundgang</title>
+<!-- 360°-Rundgang, erstellt mit RundgangKit ${VERSION} (Spektron). Läuft ohne Internet in jedem aktuellen Browser.
+     360°-Anzeige: Pannellum 2.5.6, MIT-Lizenz, © 2011-2019 Matthew Petroff, https://pannellum.org -->
+<style>${css}</style>
+<style>
+html,body{height:100%;margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#0b1522;color:#fff;overflow:hidden}
+#pano{position:absolute;inset:0}
+#kopf{position:absolute;left:0;right:0;top:0;z-index:3;padding:10px 14px;background:linear-gradient(rgba(11,21,34,.85),rgba(11,21,34,0));pointer-events:none}
+#kopf b{font-size:16px}#kopf span{display:block;font-size:12px;opacity:.8}
+#raeume{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:linear-gradient(rgba(11,21,34,0),rgba(11,21,34,.85))}
+#raeume button{flex:none;border:1px solid rgba(255,255,255,.4);background:rgba(20,30,45,.7);color:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+#raeume button.akt{background:#3f7cc0;border-color:#3f7cc0}
+.durchgang{width:46px;height:46px;cursor:pointer}
+.durchgang .kreis{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid #3f7cc0;box-shadow:0 2px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:22px;color:#356aa8;font-weight:700}
+.durchgang .schild{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:rgba(20,30,45,.85);color:#fff;font-size:13px;padding:3px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.pnlm-controls-container{top:56px}
+.pnlm-panorama-info{display:none!important}
+</style></head><body>
+<div id="pano"></div><div id="kopf"><b>${htmlText(titel)}</b><span>360°-Rundgang · Stand ${htmlText(daten.stand)} · Pfeile anklicken, um in den nächsten Raum zu gehen</span></div><div id="raeume"></div>
+<script>${js.replace(/<\/script/gi,'<\\/script')}<\/script>
+<script>
+var D=${json};
+var titel={};D.raeume.forEach(function(r){titel[r.id]=r.titel;});
+var scenes={};D.raeume.forEach(function(r){var b=r.blick||{};scenes[r.id]={type:'equirectangular',panorama:r.bild,title:r.titel,yaw:+b.yaw||0,pitch:+b.pitch||0,hfov:+b.hfov||100,
+  hotSpots:r.durchgaenge.map(function(d){return{pitch:d.pitch,yaw:d.yaw,cssClass:'durchgang',clickHandlerFunc:function(){v.loadScene(d.ziel);},
+    createTooltipFunc:function(div){var k=document.createElement('div');k.className='kreis';k.textContent='\\u279c';var s=document.createElement('div');s.className='schild';s.textContent=titel[d.ziel];div.appendChild(k);div.appendChild(s);}};})};});
+var v=pannellum.viewer('pano',{default:{firstScene:D.start,sceneFadeDuration:500,autoLoad:true,compass:false,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',bylineLabel:''}},scenes:scenes});
+var leiste=document.getElementById('raeume');
+D.raeume.forEach(function(r){var b=document.createElement('button');b.textContent=r.titel;b.dataset.id=r.id;b.onclick=function(){v.loadScene(r.id);};leiste.appendChild(b);});
+function markiere(id){[].forEach.call(leiste.children,function(b){b.className=b.dataset.id===id?'akt':'';});}
+markiere(D.start);v.on('scenechange',markiere);
+<\/script></body></html>`;
+  arbeit(null);
+  return new Blob([html],{type:'text/html'});
+}
+async function weitergeben(){
+  if(!sichtbar().length)return;
+  const name=((S.demo?'Beispiel':S.nr||S.name)+' Rundgang 360').replace(/[\\/:*?"<>|]+/g,' ').trim()+'.html';
+  let ziel=null;
+  if(window.showSaveFilePicker){try{ziel=await window.showSaveFilePicker({suggestedName:name,id:'rundgangkit-weitergabe',types:[{description:'Rundgang (HTML-Datei)',accept:{'text/html':['.html']}}]});}catch(e){if(e&&e.name==='AbortError')return;ziel=null;}}
+  let blob;try{blob=await weitergabeBauen();}catch(e){arbeit(null);melde('Einpacken fehlgeschlagen: '+(e.message||e),9000);return;}
+  const mb=(blob.size/1048576).toLocaleString('de-DE',{maximumFractionDigits:1});
+  try{
+    if(ziel){const w=await ziel.createWritable();await w.write(blob);await w.close();}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+    melde(`Rundgang gespeichert (${mb} MB). Die Datei lässt sich ohne Spektron in jedem Browser öffnen – per Doppelklick, auch am Handy.`,9000);
+  }catch(e){melde('Speichern fehlgeschlagen: '+(e.message||e),9000);}
+}
+$('weitergeben').onclick=()=>weitergeben();
+window.weitergabeBauen=weitergabeBauen;   // für die Prüfung
+
+/* ---------- Start ---------- */
+seiteFuellen();
+if(!WEBGL)startZeigen({eyebrow:'Hinweis',titel:'360°-Bilder gehen hier nicht',text:'Dieser Browser oder PC kann keine 360°-Bilder zeigen (WebGL fehlt). Bitte Edge oder Chrome mit eingeschalteter Hardwarebeschleunigung benutzen. Über Remote Desktop kann das je nach Einstellung fehlen.',knoepfe:[K.ordner]});
+else{
+  const n=projektAusUrl();
+  if(n)ausZentrale(n);
+  else startZeigen({titel:'360°-Rundgang',text:'Öffne einen Projektordner. RundgangKit zeigt die 360°-Fotos aus dem Ordner „Fotos\\360“ als Rundgang: Raum für Raum, mit Durchgängen zum Anklicken.\n\nDie Originalfotos bleiben unverändert. Gespeichert wird im Projektordner unter „_Spektron“.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});
+}
+</script>
+</body>
+</html>
