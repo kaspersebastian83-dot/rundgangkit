@@ -42,6 +42,14 @@ const schritt=t=>console.log('✓ '+t);
     await schreibe(unter,'Flur.jpg',await bild(4096,2048,'#69c','FLUR'));
     await schreibe(f360,'Handyfoto.jpg',await bild(3000,2000,'#999','FLACH'));
     await schreibe(f360,'VID_001.insp','keine echte Kameradatei');
+    // PlanKit-Datei (nur gelesen): zwei Blätter, im aktiven eine Probe und ein Brandherd (der zählt nicht als Probe)
+    const planBild=async(w,h,t)=>{const c=new OffscreenCanvas(w,h),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.strokeStyle='#333';x.lineWidth=10;x.strokeRect(20,20,w-40,h-40);
+      x.beginPath();x.moveTo(w/2,20);x.lineTo(w/2,h-20);x.stroke();x.fillStyle='#555';x.font='40px sans-serif';x.fillText(t,40,70);
+      const b=await c.convertToBlob({type:'image/png'});return await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b);});};
+    const pk=await sp.getDirectoryHandle('PlanKit',{create:true});
+    await schreibe(pk,`Probenplan ${PROJ}.probenplan`,JSON.stringify({format:'probenplan',version:7,active:0,
+      plan:{name:'EG',width:1000,height:600,data:await planBild(1000,600,'EG')},markers:[{id:'m1',kind:'sample',label:'P1',x:150,y:450},{id:'b1',kind:'fire',label:'B1',x:800,y:100}],
+      sheets:[{id:'s0',name:'EG'},{id:'s1',name:'OG',plan:{name:'OG',width:800,height:800,data:await planBild(800,800,'OG')},markers:[]}]}));
     await archiv.getDirectoryHandle(LEER,{create:true}).then(d=>d.getDirectoryHandle('_Spektron',{create:true}));
     await archiv.getDirectoryHandle(ALT,{create:true});
   },[PROJ,LEER,ALT]);
@@ -71,8 +79,22 @@ const schritt=t=>console.log('✓ '+t);
   assert.ok(gelb.some(t=>/Noch keine Durchgänge/.test(t)));
   assert.match(await page.locator('#pInfo').textContent(),/2 Räume im Rundgang · 1 weitere/);
   assert.ok((await page.evaluate(()=>window.__idb)).includes('mosaik-suite/kv/archiv'));
+  assert.match(await page.locator('#altHinweis').textContent(),/3 Fotos liegen noch im früheren Ordner „Fotos\\360“/);
   await shot('1-projekt-offen');
   schritt('Projekt aus der Projektzentrale: 3 Fotos erkannt, 6000er verkleinert auf 4096 × 2048, flaches Foto gemeldet, .insp gemeldet, Original unverändert');
+
+  // 1b) Fotos aus dem früheren Ordner „Fotos/360“ nach „Fotos/_360“ verschieben (FotoKit liest Unterordner mit „_“ nicht)
+  await page.click('#bVerschieben');
+  await page.waitForFunction(()=>S.altPfade.size===0&&S.originale.size===3&&S.viewer&&S.viewer.isLoaded(),null,{timeout:30000});
+  assert.deepEqual(await lies(page,'Fotos/_360/Kueche.jpg').then(b=>[b.w,b.h,b.size]),[6000,3000,o.size]);
+  assert.deepEqual(await lies(page,'Fotos/_360/Termin 2/Flur.jpg').then(b=>[b.w,b.h]),[4096,2048]);
+  assert.equal((await lies(page,'Fotos/_360/VID_001.insp')).text,'keine echte Kameradatei');
+  assert.equal(await page.evaluate(async PROJ=>{const f=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle(PROJ)).getDirectoryHandle('Fotos');
+    const n=[];for await(const h of f.values())n.push(h.name);return n.sort().join(',');},PROJ),'_360','alter Ordner nicht aufgeräumt');
+  assert.equal((await lies(page,'_Spektron/RundgangKit/Bilder/r2.jpg')).mod,k2.mod,'Arbeitskopie nach dem Verschieben neu gemacht');
+  assert.equal(await page.locator('#altHinweis').count(),0);
+  assert.deepEqual(await page.evaluate(()=>S.rg.raeume.map(r=>r.datei)),['Handyfoto.jpg','Kueche.jpg','Termin 2/Flur.jpg']);
+  schritt('Früherer Ordner „Fotos\\360“: gelber Hinweis, „Verschieben“ bringt alles nach „Fotos\\_360“ (auch Unterordner), alter Ordner weg, nichts neu verkleinert');
 
   // 2) Bearbeiten: Durchgang setzen (Klick ins Bild), Raum umbenennen, Startblick
   await page.click('#mBearbeiten');
@@ -104,6 +126,46 @@ const schritt=t=>console.log('✓ '+t);
   await page.keyboard.press('Escape');
   schritt('Bearbeiten: Durchgänge per Klick gesetzt (hin und zurück), Name und Startblick gespeichert, Sicherung „vorher“ da, Klick auf Durchgang öffnet Menü');
 
+  // 2b) Grundriss-Karte: Plan aus PlanKit, Standort und Blickrichtung per Klick, Raumwechsel über die Karte
+  assert.equal(await page.isVisible('#karte'),true,'Karte fehlt');
+  assert.deepEqual(await page.evaluate(()=>S.plan.geschosse.map(g=>[g.key,g.name,g.pw,g.ph,g.proben.length])),[['s0','EG',1000,600,1],['s1','OG',800,800,0]]);
+  const imPlan=async(x,y)=>{const L=await page.evaluate(()=>S.karte.lage),b=await page.locator('#karteC').boundingBox();await page.mouse.click(b.x+L.ox+x*L.s,b.y+L.oy+y*L.s);};
+  await page.evaluate(()=>S.viewer.loadScene('r2'));await page.waitForFunction(()=>S.aktuell==='r2'&&S.viewer.isLoaded());
+  assert.match(await page.locator('#planStand').textContent(),/Noch nicht im Plan/);
+  await page.click('#bStandort');
+  assert.match(await page.locator('#hinweis').textContent(),/Klick im Plan.*„Kueche EG“/);
+  await imPlan(300,300);
+  await page.waitForFunction(()=>S.rg.raeume[1].plan&&S.karte.modus==='richtung');
+  assert.equal(await page.isVisible('#fadenkreuz'),true);
+  let pl=await page.evaluate(()=>S.rg.raeume[1].plan);
+  assert.equal(pl.g,'s0');assert.ok(Math.abs(pl.x-300)<3&&Math.abs(pl.y-300)<3,JSON.stringify(pl));assert.deepEqual([pl.pw,pl.ph],[1000,600]);
+  await page.evaluate(()=>S.viewer.setYaw(0,false));await page.waitForTimeout(100);
+  await imPlan(300,100);    // das Kreuz (yaw 0) zeigt im Plan nach oben → nord = -90
+  await page.waitForFunction(()=>Number.isFinite(S.rg.raeume[1].plan.nord)&&!S.karte.modus);
+  pl=await page.evaluate(()=>S.rg.raeume[1].plan);assert.ok(Math.abs(pl.nord+90)<2,JSON.stringify(pl));
+  assert.equal(await page.isVisible('#fadenkreuz'),false);
+  assert.match(await page.locator('#planStand').textContent(),/Standort gesetzt \(EG\) · Blickrichtung ausgerichtet/);
+  await page.evaluate(()=>S.viewer.setYaw(90,false));await page.waitForTimeout(300);   // Kegel zeigt jetzt nach rechts
+  await shot('2b-karte-bearbeiten');
+  // Flur: Standort setzen, Blickrichtung überspringen
+  await page.evaluate(()=>S.viewer.loadScene('r3'));await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded());
+  await page.click('#bStandort');await imPlan(700,300);
+  await page.waitForFunction(()=>S.karte.modus==='richtung');await page.click('#hinweis button');
+  assert.equal(await page.evaluate(()=>S.karte.modus),null);
+  assert.equal(await page.evaluate(()=>'nord' in S.rg.raeume[2].plan),false);
+  await page.waitForTimeout(900);
+  const mitPlan=JSON.parse((await lies(page,'_Spektron/RundgangKit/_Rundgang.json')).text);
+  assert.equal(mitPlan.raeume[1].plan.g,'s0');assert.equal(mitPlan.raeume[2].plan.g,'s0');
+  assert.ok(!(await lies(page,`_Spektron/PlanKit/Probenplan ${PROJ}.probenplan`)).text.includes('Kueche'),'PlanKit-Datei verändert');
+  // Ansehen: Klick auf den Punkt der Küche in der Karte wechselt den Raum
+  await page.click('#mAnsehen');await page.waitForFunction(()=>S.viewer.isLoaded()&&!document.getElementById('karte').hidden);
+  await imPlan(300,300);
+  await page.waitForFunction(()=>S.aktuell==='r2'&&S.viewer.isLoaded());
+  await page.click('#karteZu');assert.equal(await page.isVisible('#karte'),false);assert.equal(await page.isVisible('#karteAuf'),true);
+  await page.click('#karteAuf');assert.equal(await page.isVisible('#karte'),true);
+  await page.evaluate(()=>S.viewer.loadScene('r3'));await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded());
+  schritt('Grundriss-Karte: Plan aus PlanKit gelesen (2 Blätter, Brandherd keine Probe), Standort und Blickrichtung per Klick, „Überspringen“, Punkt in der Karte wechselt den Raum, PlanKit-Datei unverändert');
+
   // 3) Ansehen: Klick auf den Durchgang wechselt den Raum, Startblick des Ziels
   await page.click('#mAnsehen');await page.waitForFunction(()=>S.viewer.isLoaded());
   await page.waitForSelector('.durchgang');
@@ -126,12 +188,36 @@ const schritt=t=>console.log('✓ '+t);
 
   // 5) Neues Foto über „360°-Fotos hinzufügen …“ (Datei wird kopiert, nie überschrieben) und gelöschtes Original
   await page.evaluate(async()=>{const c=new OffscreenCanvas(5000,2500),x=c.getContext('2d');x.fillStyle='#4a8';x.fillRect(0,0,5000,2500);
+    x.fillStyle='#f00';x.fillRect(3750-150,1250-150,300,300);x.fillStyle='#00f';x.fillRect(2500-150,625-150,300,300);   // rot: yaw 90, blau: yaw 0 / 45° nach oben
     const b=await c.convertToBlob({type:'image/jpeg'});await fotosHinzufuegen([new File([b],'Bad.jpg',{type:'image/jpeg'}),new File([b],'Notiz.txt')]);});
   await page.waitForFunction(()=>S.rg.raeume.length===4&&S.viewer&&S.viewer.isLoaded(),null,{timeout:30000});
   assert.equal(await page.evaluate(()=>S.rg.raeume[3].id+' '+S.rg.raeume[3].datei),'r4 Bad.jpg');
-  assert.deepEqual(await lies(page,'Fotos/360/Bad.jpg').then(b=>[b.w,b.h]),[5000,2500]);
+  assert.deepEqual(await lies(page,'Fotos/_360/Bad.jpg').then(b=>[b.w,b.h]),[5000,2500]);
   assert.ok((await page.locator('#seite .gelb').allTextContents()).some(t=>/Notiz\.txt“ ist kein JPG/.test(t)));
-  schritt('„360°-Fotos hinzufügen …“: JPG nach Fotos\\360 kopiert und als Raum r4 aufgenommen, Nicht-JPG gemeldet');
+  // 5b) Ansicht als Foto: rechnet aus dem Original genau das, was der Bildschirm zeigt
+  const farbe=async(pfad)=>page.evaluate(async([PROJ,pfad])=>{let d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');d=await d.getDirectoryHandle(PROJ);
+    const t=pfad.split('/');for(const n of t.slice(0,-1))d=await d.getDirectoryHandle(n);const b=await createImageBitmap(await (await d.getFileHandle(t.at(-1))).getFile());
+    const c=new OffscreenCanvas(b.width,b.height),x=c.getContext('2d');x.drawImage(b,0,0);const p=x.getImageData(b.width/2,b.height/2,1,1).data;return{w:b.width,h:b.height,rgb:[p[0],p[1],p[2]]};},[PROJ,pfad]);
+  const mitte=async()=>{const b=await page.locator('#pano').boundingBox(),png=(await page.screenshot({clip:{x:b.x+b.width/2-2,y:b.y+b.height/2-2,width:4,height:4}})).toString('base64');
+    return page.evaluate(async u=>{const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=4;c.height=4;const x=c.getContext('2d');x.drawImage(i,0,0);const p=x.getImageData(2,2,1,1).data;return[p[0],p[1],p[2]];},'data:image/png;base64,'+png);};
+  const rot=c=>c[0]>200&&c[1]<70&&c[2]<70,blau=c=>c[2]>200&&c[0]<70&&c[1]<70;
+  await page.evaluate(()=>S.viewer.loadScene('r4'));await page.waitForFunction(()=>S.aktuell==='r4'&&S.viewer.isLoaded());
+  await page.evaluate(()=>S.viewer.lookAt(0,90,90,false));await page.waitForTimeout(500);
+  assert.ok(rot(await mitte()),'Bildschirm zeigt bei yaw 90 nicht die rote Marke: '+await mitte());
+  await page.click('#bFoto');
+  await page.waitForFunction(()=>S.letzteAnsicht==='Bad - Ansicht 1.jpg'&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+  let a1=await farbe('Fotos/360 Ansichten/Bad - Ansicht 1.jpg');
+  assert.deepEqual([a1.w,a1.h],[1600,1200]);assert.ok(rot(a1.rgb),'Ansicht yaw 90: '+a1.rgb);
+  await page.evaluate(()=>S.viewer.lookAt(45,0,90,false));await page.waitForTimeout(500);
+  assert.ok(blau(await mitte()),'Bildschirm zeigt bei pitch 45 nicht die blaue Marke');
+  await page.click('#bFoto');
+  await page.waitForFunction(()=>S.letzteAnsicht==='Bad - Ansicht 2.jpg'&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+  assert.ok(blau((await farbe('Fotos/360 Ansichten/Bad - Ansicht 2.jpg')).rgb),'Ansicht pitch 45 nicht blau');
+  assert.deepEqual(await lies(page,'Fotos/_360/Bad.jpg').then(b=>[b.w,b.h]),[5000,2500]);
+  assert.match(await page.locator('#melden').textContent(),/Fotos\\360 Ansichten\\Bad - Ansicht 2\.jpg.*FotoKit/);
+  await shot('5b-ansicht-foto');
+  schritt('Ansicht als Foto: 1600 × 1200 aus dem Original, zeigt genau die Bildmitte des Bildschirms (yaw 90 rot, 45° nach oben blau), fortlaufend nummeriert in „Fotos\\360 Ansichten“');
+  schritt('„360°-Fotos hinzufügen …“: JPG nach Fotos\\_360 kopiert und als Raum r4 aufgenommen, Nicht-JPG gemeldet');
 
   // 6) Schutz vor Überschreiben: Datei wird woanders gespeichert → keine stille Überschreibung
   await page.waitForTimeout(300);
@@ -160,16 +246,23 @@ const schritt=t=>console.log('✓ '+t);
   await p2.evaluate(()=>{const d=D.raeume.find(r=>r.id==='r2').durchgaenge[0];v.lookAt(d.pitch,d.yaw,100,false);});await p2.waitForTimeout(300);
   await p2.locator('.durchgang').first().click({force:true});
   await p2.waitForFunction(()=>v.getScene()==='r3');
+  assert.deepEqual(await p2.evaluate(()=>Object.keys(D.plaene)),['s0']);
+  assert.deepEqual(await p2.evaluate(()=>D.raeume.filter(r=>r.plan).map(r=>r.id)),['r2','r3']);
+  assert.ok(await p2.evaluate(()=>D.plaene.s0.bild.startsWith('data:image/jpeg')&&D.plaene.s0.proben.length===1));
+  await p2.waitForFunction(()=>getComputedStyle(document.getElementById('karte')).display==='block'&&lage);
+  const L2=await p2.evaluate(()=>{const r=D.raeume.find(r=>r.id==='r2');return{ox:lage.ox,oy:lage.oy,s:lage.s,x:r.plan.x,y:r.plan.y};}),kb=await p2.locator('#kc').boundingBox();
   await shot('7-weitergabe',p2);
+  await p2.mouse.click(kb.x+L2.ox+L2.x*L2.s,kb.y+L2.oy+L2.y*L2.s);
+  await p2.waitForFunction(()=>v.getScene()==='r2');
   // am Handy (schmal, Touch)
   const handy=await browser.newContext({viewport:{width:390,height:780},isMobile:true,hasTouch:true});await handy.route('**/*',r=>{const u=r.request().url();if(u.startsWith(basis)||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();fremd.push(u);return r.abort();});
   const p3=await handy.newPage();p3.on('pageerror',e=>fehler.push('handy: '+e.message));await p3.goto(basis+'/tests/out/weitergabe.html');
   await p3.waitForFunction(()=>typeof v==='object'&&v.isLoaded&&v.isLoaded(),null,{timeout:30000});await shot('7-weitergabe-handy',p3);await handy.close();
-  schritt(`Als Datei weitergeben: eine HTML-Datei (${Math.round(html.length/1048576*10)/10} MB), läuft eigenständig, auch schmal/Touch, Durchgang wechselt den Raum`);
+  schritt(`Als Datei weitergeben: eine HTML-Datei (${Math.round(html.length/1048576*10)/10} MB), läuft eigenständig, auch schmal/Touch, Durchgang und Punkt in der Karte wechseln den Raum`);
 
   // 8) Andere Ordner: Projekt ohne Fotos, Projekt vor Spektron
   await page.goto(url+'#projekt='+encodeURIComponent(LEER));
-  await page.waitForFunction(()=>/noch keinen Ordner „Fotos\\360“/.test(document.getElementById('sText').textContent));
+  await page.waitForFunction(()=>/noch keinen Ordner „Fotos\\_360“/.test(document.getElementById('sText').textContent));
   assert.deepEqual(await page.locator('#sKnoepfe .btn').allTextContents(),['360°-Fotos hinzufügen …','Neu einlesen','Projektordner öffnen']);
   await shot('8-leer');
   await page.goto(url+'#projekt='+encodeURIComponent(ALT));
@@ -181,8 +274,12 @@ const schritt=t=>console.log('✓ '+t);
   await page.goto(url);await page.click('text=Beispiel ansehen');
   await page.waitForFunction(()=>S.demo&&S.viewer&&S.viewer.isLoaded());
   assert.equal(await page.locator('#stand').textContent(),'Beispiel – Änderungen werden nicht gespeichert.');
+  assert.equal(await page.isVisible('#karte'),true);
+  await page.evaluate(()=>{const c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){window.__dl=this.download;return c.call(this);};});
+  await Promise.all([page.waitForEvent('download'),page.click('#bFoto')]);   // der Test-Chrome meldet Namen mit Umlaut nur als „download“
+  assert.equal(await page.evaluate(()=>window.__dl),'Küche (Beispiel) - Ansicht 1.jpg');
   await shot('9-beispiel');
-  schritt('Beispiel-Rundgang ohne Projekt');
+  schritt('Beispiel-Rundgang ohne Projekt, mit Karte; Ansicht als Foto wird dort heruntergeladen');
 
   assert.deepEqual(fremd,[],'Anfragen ins Netz: '+fremd.join(', '));
   assert.deepEqual(fehler,[],'Fehler im Browser:\n'+fehler.join('\n'));
