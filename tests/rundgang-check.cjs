@@ -270,6 +270,30 @@ const schritt=t=>console.log('✓ '+t);
   assert.equal(await page.evaluate(async()=>{let n=0;for await(const _ of (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle('25.0100 Altbau Dr.Ka')).values())n++;return n;}),0,'Altprojekt wurde verändert');
   schritt('Projekt ohne Fotos: Anleitung + Knöpfe; Projekt vor Spektron: Hinweis, nichts angelegt');
 
+  // 8b) Gleicher Name in „Fotos/360“ und „Fotos/_360“, gleiche Größe, anderer Inhalt: nichts geht verloren
+  const ZWEI='26.0702 Zweiordner Dr.Ka';
+  const datei=async(pfad)=>page.evaluate(async([P,pfad])=>{let d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner')).getDirectoryHandle(P);
+    const t=pfad.split('/');try{for(const n of t.slice(0,-1))d=await d.getDirectoryHandle(n);const f=await (await d.getFileHandle(t.at(-1))).getFile();return new Uint8Array(await f.arrayBuffer()).slice(-4).join(',');}catch{return null;}},[ZWEI,pfad]);
+  await page.evaluate(async P=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const pj=await a.getDirectoryHandle(P,{create:true});
+    await pj.getDirectoryHandle('_Spektron',{create:true});const fo=await pj.getDirectoryHandle('Fotos',{create:true});
+    const schreibe=async(d,n,b)=>{const w=await (await d.getFileHandle(n,{create:true})).createWritable();await w.write(b);await w.close();};
+    const c=new OffscreenCanvas(2000,1000),x=c.getContext('2d');x.fillStyle='#888';x.fillRect(0,0,2000,1000);const b=new Uint8Array(await (await c.convertToBlob({type:'image/jpeg'})).arrayBuffer());
+    const anders=b.slice();anders[anders.length-3]^=1;   // gleiche Größe, anderer Inhalt
+    const alt=await fo.getDirectoryHandle('360',{create:true}),neu=await fo.getDirectoryHandle('_360',{create:true});
+    await schreibe(alt,'A.jpg',b);await schreibe(neu,'A.jpg',anders);await schreibe(alt,'B.jpg',b);window.__a=b;window.__anders=anders;},ZWEI);
+  await page.goto(url+'#projekt='+encodeURIComponent(ZWEI));
+  await page.waitForFunction(()=>S.rg&&S.viewer&&S.viewer.isLoaded&&S.viewer.isLoaded()&&document.getElementById('bVerschieben'),null,{timeout:30000});
+  const vorA=await datei('Fotos/360/A.jpg'),vorNeuA=await datei('Fotos/_360/A.jpg');assert.notEqual(vorA,vorNeuA);
+  // Hinzufügen eines anderen „B.jpg“, während „Fotos/360/B.jpg“ noch da ist: darf es nicht verdecken
+  await page.evaluate(async()=>{const c=new OffscreenCanvas(2000,1000),x=c.getContext('2d');x.fillStyle='#456';x.fillRect(0,0,2000,1000);
+    await fotosHinzufuegen([new File([await c.convertToBlob({type:'image/jpeg'})],'B.jpg',{type:'image/jpeg'})]);});
+  await page.waitForFunction(()=>S.originale&&[...S.originale.keys()].includes('B (2).jpg')&&S.altPfade.has('B.jpg')&&document.getElementById('bVerschieben'),null,{timeout:30000});
+  await page.click('#bVerschieben');
+  await page.waitForFunction(()=>/Nicht verschoben.*A\.jpg/.test(document.getElementById('melden').textContent),null,{timeout:30000});
+  assert.equal(await datei('Fotos/360/A.jpg'),vorA,'altes A.jpg verloren');assert.equal(await datei('Fotos/_360/A.jpg'),vorNeuA);
+  assert.equal(await datei('Fotos/360/B.jpg'),null);assert.equal(await datei('Fotos/_360/B.jpg'),vorA);assert.ok(await datei('Fotos/_360/B (2).jpg'));
+  schritt('Gleicher Name in „Fotos\\360“ und „Fotos\\_360“ mit gleicher Größe: beide bleiben (Inhalt verglichen); ein neues Foto mit dem Namen eines Fotos im früheren Ordner bekommt „ (2)“');
+
   // 9) Beispiel ohne Projekt
   await page.goto(url);await page.click('text=Beispiel ansehen');
   await page.waitForFunction(()=>S.demo&&S.viewer&&S.viewer.isLoaded());
