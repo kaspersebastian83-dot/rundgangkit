@@ -34,13 +34,19 @@ const schritt=t=>console.log('✓ '+t);
     const archiv=await r.getDirectoryHandle('Mosaik Archivordner',{create:true}),schreibe=async(d,n,t)=>{const w=await (await d.getFileHandle(n,{create:true})).createWritable();await w.write(t);await w.close();};
     const bild=(w,h,farbe,text)=>{const c=new OffscreenCanvas(w,h),x=c.getContext('2d');const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,farbe);g.addColorStop(1,'#223');x.fillStyle=g;x.fillRect(0,0,w,h);
       x.fillStyle='#fff';x.font=`bold ${Math.round(h/10)}px sans-serif`;for(let i=0;i<4;i++)x.fillText(text,i*w/4+20,h/2);x.fillStyle='#7a4';x.fillRect(w/2-60,h*.35,120,h*.3);return c.convertToBlob({type:'image/jpeg',quality:.8});};
+    // Kamera-Zeitstempel (EXIF DateTimeOriginal) wie bei echten Fotos einsetzen – Big-Endian-TIFF, IFD0 → Exif-IFD → 0x9003
+    window.mitExif=async(blob,zeit)=>{const z=new TextEncoder().encode(zeit+'\0'),t=new Uint8Array(8+18+4+18+4+z.length),d=new DataView(t.buffer);
+      t.set([0x4D,0x4D,0,42]);d.setUint32(4,8);d.setUint16(8,1);d.setUint16(10,0x8769);d.setUint16(12,4);d.setUint32(14,1);d.setUint32(18,30);d.setUint32(22,0);
+      d.setUint16(30,1);d.setUint16(32,0x9003);d.setUint16(34,2);d.setUint32(36,z.length);d.setUint32(40,52);d.setUint32(44,0);t.set(z,52);
+      const app=new Uint8Array(4+6+t.length),a=new DataView(app.buffer);a.setUint16(0,0xFFE1);a.setUint16(2,2+6+t.length);app.set([0x45,0x78,0x69,0x66,0,0],4);app.set(t,10);
+      const j=new Uint8Array(await blob.arrayBuffer());return new Blob([j.slice(0,2),app,j.slice(2)],{type:'image/jpeg'});};
     const pj=await archiv.getDirectoryHandle(PROJ,{create:true}),sp=await pj.getDirectoryHandle('_Spektron',{create:true});
     await schreibe(sp,'_Projekt.json',JSON.stringify({nr:'26.0700'}));
     const f360=await (await pj.getDirectoryHandle('Fotos',{create:true})).getDirectoryHandle('360',{create:true});
-    await schreibe(f360,'Kueche.jpg',await bild(6000,3000,'#c96','KUECHE'));
+    await schreibe(f360,'Kueche.jpg',await mitExif(await bild(6000,3000,'#c96','KUECHE'),'2026:11:30 10:05:00'));
     const unter=await f360.getDirectoryHandle('Termin 2',{create:true});
-    await schreibe(unter,'Flur.jpg',await bild(4096,2048,'#69c','FLUR'));
-    await schreibe(f360,'Handyfoto.jpg',await bild(3000,2000,'#999','FLACH'));
+    await schreibe(unter,'Flur.jpg',await mitExif(await bild(4096,2048,'#69c','FLUR'),'2026:11:30 10:10:00'));
+    await schreibe(f360,'Handyfoto.jpg',await mitExif(await bild(3000,2000,'#999','FLACH'),'2026:11:30 10:00:00'));
     await schreibe(f360,'VID_001.insp','keine echte Kameradatei');
     // PlanKit-Datei (nur gelesen): zwei Blätter, im aktiven eine Probe und ein Brandherd (der zählt nicht als Probe)
     const planBild=async(w,h,t)=>{const c=new OffscreenCanvas(w,h),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.strokeStyle='#333';x.lineWidth=10;x.strokeRect(20,20,w-40,h-40);
@@ -67,6 +73,7 @@ const schritt=t=>console.log('✓ '+t);
   const rg=JSON.parse((await lies(page,'_Spektron/RundgangKit/_Rundgang.json')).text);
   assert.equal(rg.format,'spektron-rundgang');assert.equal(rg.projekt,'26.0700');
   assert.deepEqual(rg.raeume.map(r=>[r.id,r.datei,r.titel]),[['r1','Handyfoto.jpg','Handyfoto'],['r2','Kueche.jpg','Kueche'],['r3','Termin 2/Flur.jpg','Flur']]);
+  assert.deepEqual(rg.raeume.map(r=>[r.original.aufnahme,r.original.zeitQuelle]),[['2026-11-30T10:00:00','kamera'],['2026-11-30T10:05:00','kamera'],['2026-11-30T10:10:00','kamera']]);
   assert.equal(rg.raeume[0].kein360,true);assert.equal(rg.raeume[0].kopie,undefined);
   assert.equal(rg.start,'r1');   // erster Raum – aber ohne Bild; gezeigt wird der erste sichtbare
   assert.equal(await page.evaluate(()=>S.aktuell),'r2');
@@ -164,6 +171,65 @@ const schritt=t=>console.log('✓ '+t);
   await page.click('#karteZu');assert.equal(await page.isVisible('#karte'),false);assert.equal(await page.isVisible('#karteAuf'),true);
   await page.click('#karteAuf');assert.equal(await page.isVisible('#karte'),true);
   await page.evaluate(()=>S.viewer.loadScene('r3'));await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded());
+  // 2c) Notizen im Bild: setzen (Befund), ändern zu Messwert, verschieben, in der Liste zeigen
+  await page.click('#mBearbeiten');await page.waitForFunction(()=>S.viewer.isLoaded()&&document.getElementById('bNotiz'));
+  await page.evaluate(()=>S.viewer.lookAt(0,0,100,false));
+  await page.click('#bNotiz');assert.match(await page.locator('#hinweis').textContent(),/Stelle, zu der die Notiz gehört/);
+  const pb=await page.locator('#pano').boundingBox();
+  await page.mouse.click(pb.x+pb.width*0.5,pb.y+pb.height*0.3);
+  await page.waitForSelector('#menue.auf #nzText');assert.equal(await page.inputValue('#nzArt'),'befund');
+  assert.equal(await page.isVisible('#nzWert'),false);
+  await page.fill('#nzText','Russfahne an der Decke');await page.click('#nzOk');
+  await page.waitForFunction(()=>(S.rg.raeume[2].notizen||[]).length===1&&document.querySelector('#pano .notiz-befund'));
+  let nz=await page.evaluate(()=>S.rg.raeume[2].notizen[0]);
+  assert.equal(nz.id,'n1');assert.equal(nz.text,'Russfahne an der Decke');assert.ok(nz.pitch>10&&Math.abs(nz.yaw)<5,JSON.stringify(nz));
+  assert.equal(await page.locator('.nz span').first().textContent(),'Russfahne an der Decke');
+  // zweite Notiz als Messwert
+  await page.click('#bNotiz');await page.mouse.click(pb.x+pb.width*0.3,pb.y+pb.height*0.55);
+  await page.waitForSelector('#menue.auf #nzText');await page.selectOption('#nzArt','messwert');
+  assert.equal(await page.isVisible('#nzWert'),true);
+  await page.fill('#nzText','Feuchte Wand');await page.fill('#nzWert','18');await page.fill('#nzEinheit','%');await page.click('#nzOk');
+  await page.waitForFunction(()=>(S.rg.raeume[2].notizen||[]).length===2);
+  assert.deepEqual(await page.locator('.nz span').allTextContents(),['Russfahne an der Decke','Feuchte Wand: 18 %']);
+  // Klick auf die Notiz im Bild (Bearbeiten) → Menü → Verschieben
+  await page.locator('#pano .notiz-befund').click({force:true});
+  await page.waitForSelector('#menue.auf');assert.match(await page.locator('#menue').textContent(),/Befund: Russfahne.*Ändern.*Verschieben.*Löschen/);
+  await page.click('#menue >> text=Verschieben');
+  await page.mouse.click(pb.x+pb.width*0.7,pb.y+pb.height*0.3);
+  await page.waitForFunction(()=>S.rg.raeume[2].notizen[0].yaw>10);
+  await page.waitForTimeout(900);
+  const mitNotiz=JSON.parse((await lies(page,'_Spektron/RundgangKit/_Rundgang.json')).text);
+  assert.deepEqual(mitNotiz.raeume[2].notizen.map(n=>[n.id,n.art,n.text,n.wert,n.einheit]),[['n1','befund','Russfahne an der Decke',undefined,undefined],['n2','messwert','Feuchte Wand','18','%']]);
+  assert.equal(mitNotiz.zaehler.notiz,2);
+  // Ansehen: Notizen in der Spalte, Blase beim Darüberfahren
+  await page.click('#mAnsehen');await page.waitForFunction(()=>S.viewer.isLoaded()&&document.querySelector('#pano .notiz-messwert'));
+  assert.deepEqual(await page.locator('.nz span').allTextContents(),['Befund: Russfahne an der Decke','Messwert: Feuchte Wand: 18 %']);
+  await page.locator('.nz').nth(1).click();await page.waitForTimeout(700);
+  await page.locator('#pano .notiz-messwert .punkt').hover({force:true});
+  assert.equal(await page.locator('#pano .notiz-messwert .blase').isVisible(),true);
+  await shot('2c-notizen');
+  schritt('Notizen im Bild: Befund und Messwert per Klick gesetzt, verschoben, gespeichert (Zähler n1, n2), im Ansehen als Liste und Blase');
+  await page.click('#mBearbeiten');await page.waitForFunction(()=>S.viewer.isLoaded());
+  // 2d) Schneller Aufbau: Sortieren nach Aufnahmezeit, Vorschlag aus dem Plan, Weg zurück mit einem Klick
+  await page.evaluate(()=>{const a=S.rg.raeume;[a[0],a[2]]=[a[2],a[0]];seiteFuellen();});
+  await page.click('#bZeit');await page.waitForFunction(()=>S.rg.raeume.map(r=>r.id).join()==='r1,r2,r3');
+  assert.match(await page.locator('.raum[data-id=r2] .t span').textContent(),/30\.11\. 10:05/);
+  assert.deepEqual(await page.evaluate(async()=>[
+    (await aufnahmeZeit(new File([new Uint8Array([1,2])],'IMG_20261205_143012_00_001.jpg'))).zeit,
+    (await aufnahmeZeit(new File([await mitExif(new Blob([new Uint8Array([0xFF,0xD8,0xFF,0xD9])]),'2026:12:01 08:15:30')],'x.jpg'))).zeit]),['2026-12-05T14:30:12','2026-12-01T08:15:30']);
+  await page.evaluate(()=>{S.rg.raeume[2].durchgaenge=[];geaendert();S.viewer.loadScene('r2');});
+  await page.waitForFunction(()=>S.aktuell==='r2'&&S.viewer.isLoaded()&&document.getElementById('zielWahl'));
+  await page.selectOption('#zielWahl','r3');
+  await page.waitForSelector('#pano .durchgang.vorschlag');assert.match(await page.locator('#hinweis').textContent(),/gestrichelten Vorschlag/);
+  await page.click('#hinweis >> text=Vorschlag übernehmen');
+  await page.waitForFunction(()=>S.rg.raeume[1].durchgaenge.length===2);
+  const vd=await page.evaluate(()=>S.rg.raeume[1].durchgaenge[1]);assert.ok(Math.abs(vd.yaw-90)<3&&vd.ziel==='r3',JSON.stringify(vd));   // Flur liegt im Plan rechts, Blick (nord) zeigt nach oben
+  await page.click('#meldeKnopf');
+  await page.waitForFunction(()=>S.aktuell==='r3'&&S.setzen&&S.setzen.ziel==='r2'&&S.viewer.isLoaded());
+  await page.mouse.click(pb.x+pb.width*0.3,pb.y+pb.height*0.5);
+  await page.waitForFunction(()=>S.rg.raeume[2].durchgaenge.length===1&&S.rg.raeume[2].durchgaenge[0].ziel==='r2');
+  await page.evaluate(()=>{S.rg.raeume[1].durchgaenge.pop();geaendert();});
+  schritt('Schneller Aufbau: Kamera-Zeitstempel gelesen, „Nach Aufnahmezeit sortieren“, Pfeil-Vorschlag aus dem Plan (yaw 90), „Weg zurück setzen“ springt in den Zielraum und wartet auf den Klick');
   schritt('Grundriss-Karte: Plan aus PlanKit gelesen (2 Blätter, Brandherd keine Probe), Standort und Blickrichtung per Klick, „Überspringen“, Punkt in der Karte wechselt den Raum, PlanKit-Datei unverändert');
 
   // 3) Ansehen: Klick auf den Durchgang wechselt den Raum, Startblick des Ziels
@@ -239,6 +305,12 @@ const schritt=t=>console.log('✓ '+t);
   assert.ok(html.length>200000&&html.includes('Pannellum 2.5.6'));
   assert.ok(!/src=["']https?:/i.test(html),'Weitergabe lädt etwas aus dem Netz');   // nur der „Über Pannellum“-Link zeigt auf pannellum.org
   fs.writeFileSync(path.join(out,'weitergabe.html'),html);
+  assert.ok(html.includes('Feuchte Wand: 18 %'),'Notiz fehlt in der Weitergabe');
+  const ohne=await page.evaluate(async()=>await (await weitergabeBauen({notizen:false})).text());
+  assert.ok(!ohne.includes('Feuchte Wand')&&!ohne.includes('Russfahne'),'Notizen trotz „nicht mitgeben“ in der Datei');
+  await page.click('#weitergeben');await page.waitForSelector('#wgDialog[open]');
+  assert.equal(await page.isChecked('#wgNotizen'),true);await page.click('#wgDialog button[value=nein]');
+  assert.equal(await page.locator('#wgDialog[open]').count(),0);
   const p2=await neueSeite();await p2.goto(basis+'/tests/out/weitergabe.html');
   await p2.waitForFunction(()=>typeof v==='object'&&v.isLoaded&&v.isLoaded(),null,{timeout:30000});
   assert.equal(await p2.evaluate(()=>v.getScene()),'r2');
@@ -251,6 +323,8 @@ const schritt=t=>console.log('✓ '+t);
   assert.ok(await p2.evaluate(()=>D.plaene.s0.bild.startsWith('data:image/jpeg')&&D.plaene.s0.proben.length===1));
   await p2.waitForFunction(()=>getComputedStyle(document.getElementById('karte')).display==='block'&&lage);
   const L2=await p2.evaluate(()=>{const r=D.raeume.find(r=>r.id==='r2');return{ox:lage.ox,oy:lage.oy,s:lage.s,x:r.plan.x,y:r.plan.y};}),kb=await p2.locator('#kc').boundingBox();
+  assert.deepEqual(await p2.evaluate(()=>D.raeume.find(r=>r.id==='r3').notizen.map(n=>n.text)),['Russfahne an der Decke','Feuchte Wand: 18 %']);
+  assert.equal(await p2.locator('.notiz').count(),2);
   await shot('7-weitergabe',p2);
   await p2.mouse.click(kb.x+L2.ox+L2.x*L2.s,kb.y+L2.oy+L2.y*L2.s);
   await p2.waitForFunction(()=>v.getScene()==='r2');

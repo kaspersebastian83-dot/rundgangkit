@@ -91,6 +91,8 @@ main{flex:1;display:flex;min-height:0}
 #arbeit .balken i{display:block;height:100%;background:var(--accent);width:0}
 #melden{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#21303e;color:#fff;padding:10px 18px;border-radius:9px;font-size:14px;z-index:20;display:none;max-width:86%}
 #melden.auf{display:block}
+#melden button{margin-left:10px;background:#3f7cc0;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-weight:600}
+.durchgang.vorschlag .kreis{border-style:dashed;border-color:#e0a100;opacity:.85}
 #stand{font-size:12px;color:var(--muted);margin-top:14px}
 /* Durchgänge im Bild */
 .durchgang{width:46px;height:46px;cursor:pointer}
@@ -104,6 +106,29 @@ main{flex:1;display:flex;min-height:0}
 #menue button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:6px;font-size:14px}
 #menue button:hover{background:#f0f6fd}
 #menue button.weg{color:var(--rot)}
+/* Notizen im Bild (gleiche Regeln stecken in der weitergegebenen Datei) */
+.notiz{width:26px;height:26px;cursor:pointer}
+.notiz .punkt{width:26px;height:26px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 14px/22px "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.notiz-befund .punkt{background:#c0392b}.notiz-messwert .punkt{background:#2f6fb3}.notiz-notiz .punkt{background:#d49a00}
+.notiz .blase{position:absolute;left:32px;top:-3px;background:#fff;color:#21303e;border-left:4px solid #888;padding:5px 9px;border-radius:6px;font:13px/1.35 "Segoe UI",system-ui,sans-serif;white-space:pre-wrap;width:max-content;max-width:260px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}
+.notiz .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
+.notiz:hover .blase,.notiz.offen .blase{display:block}
+#menue label{display:block;font-size:12px;color:var(--muted);margin:6px 4px 2px}
+#menue input,#menue select,#menue textarea{width:100%;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line2);border-radius:6px;background:#fff}
+#menue textarea{resize:vertical;min-height:54px}
+#menue .zeile2{display:flex;gap:6px}
+#menue .knoepfe{display:flex;gap:6px;margin-top:8px}
+#menue .knoepfe button{width:auto;flex:1;text-align:center;border:1px solid var(--line2)}
+#menue .knoepfe button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.nz{display:flex;align-items:center;gap:7px;font-size:13px;padding:5px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.nz:hover{background:#f4f9fe}
+.nz i{width:12px;height:12px;border-radius:50%;flex:none}
+.nz span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wgDialog{border:1px solid var(--line2);border-radius:12px;padding:20px 22px;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#wgDialog h2{margin:0 0 8px;font-size:18px}
+#wgDialog p{font-size:14px;line-height:1.45;margin:0 0 10px;color:var(--muted)}
+#wgDialog label{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0}
 /* Grundriss-Karte und Ansicht als Foto */
 #karte{position:absolute;right:12px;bottom:12px;z-index:4;width:270px;background:#fff;border:1px solid var(--line2);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.3);overflow:hidden}
 #karte.gross{width:min(560px,72%)}
@@ -155,6 +180,12 @@ main{flex:1;display:flex;min-height:0}
   <aside id="seite"></aside>
 </main>
 <div id="melden" role="alert"></div>
+<dialog id="wgDialog"><form method="dialog">
+  <h2>Als Datei weitergeben</h2>
+  <p>Die Datei lässt sich ohne Spektron öffnen. Was soll mit hinein?</p>
+  <label id="wgNotizenZeile"><input type="checkbox" id="wgNotizen" checked> <span>Notizen und Befunde im Bild</span></label>
+  <div class="reihe" style="justify-content:flex-end;margin-top:14px"><button class="btn" value="nein" type="submit">Abbrechen</button><button class="btn primary" value="ja" id="wgOk" type="submit">Weitergeben …</button></div>
+</form></dialog>
 <input type="file" id="fotoWahl" accept=".jpg,.jpeg,image/jpeg" multiple hidden>
 
 <script type="text/plain" id="pnQuelle">
@@ -165,7 +196,7 @@ main{flex:1;display:flex;min-height:0}
 </script>
 <script>
 'use strict';
-const VERSION='0.2.0';
+const VERSION='0.3.0';
 const FORMAT='spektron-rundgang',FORMAT_VERSION=1;
 const APP_ORDNER='RundgangKit',DATEI='_Rundgang.json',VORHER='_Rundgang.vorher.json';
 const ORDNER_360='_360',ORDNER_360_ALT='360',ANSICHT_ORDNER='360 Ansichten';
@@ -204,7 +235,10 @@ const S={
 };
 
 /* ---------- kleine Helfer ---------- */
-function melde(t,ms=5000){const m=$('melden');m.textContent=t;m.classList.add('auf');clearTimeout(melde.t);melde.t=setTimeout(()=>m.classList.remove('auf'),ms);}
+/** Kurze Meldung unten. Mit aktion={text,fn} steht ein Knopf daneben (dann bleibt sie länger stehen). */
+function melde(t,ms=5000,aktion){const m=$('melden');m.textContent=t;
+  if(aktion){const b=document.createElement('button');b.type='button';b.id='meldeKnopf';b.textContent=aktion.text;b.onclick=()=>{m.classList.remove('auf');aktion.fn();};m.append(' ',b);ms=Math.max(ms,12000);}
+  m.classList.add('auf');clearTimeout(melde.t);melde.t=setTimeout(()=>m.classList.remove('auf'),ms);}
 function arbeit(text,anteil){const a=$('arbeit');if(text==null){a.classList.remove('auf');return;}a.classList.add('auf');$('arbeitText').textContent=text;$('arbeitBalken').style.width=Math.round((anteil||0)*100)+'%';}
 const istProjekt=name=>/^\d{2}\.\d{2,6}(?:[\s_-]|$)/.test(String(name).normalize('NFC').trim());
 const projektNr=name=>SO?SO.projektNr(name):(String(name).match(/^\d{2}\.\d{2,6}/)||[''])[0];
@@ -219,21 +253,23 @@ async function dateiFinden(dir,name){try{return await dir.getFileHandle(name);}c
 async function schreibe(dir,name,inhalt){const fh=await dir.getFileHandle(name,{create:true}),w=await fh.createWritable();try{await w.write(inhalt);await w.close();}catch(e){try{await w.abort();}catch{}throw e;}return fh;}
 
 /* ---------- Rundgang-Datei ---------- */
-function leererRundgang(){return{format:FORMAT,version:FORMAT_VERSION,app:'RundgangKit '+VERSION,projekt:S.nr||'',geaendert:null,zaehler:{raum:0,durchgang:0},start:null,raeume:[]};}
+function leererRundgang(){return{format:FORMAT,version:FORMAT_VERSION,app:'RundgangKit '+VERSION,projekt:S.nr||'',geaendert:null,zaehler:{raum:0,durchgang:0,notiz:0},start:null,raeume:[]};}
 /** Gelesene Datei prüfen und in die bekannte Form bringen. Unbekannte Felder bleiben erhalten. */
 function rundgangPruefen(o){
   if(!o||typeof o!=='object'||o.format!==FORMAT)throw Error('Die Datei „'+DATEI+'“ ist keine RundgangKit-Datei.');
   if(typeof o.version!=='number'||o.version>FORMAT_VERSION)throw Error('Die Rundgang-Datei stammt aus einer neueren RundgangKit-Fassung. Bitte RundgangKit neu laden (Strg + F5).');
   o.zaehler=o.zaehler&&typeof o.zaehler==='object'?o.zaehler:{};
   o.raeume=Array.isArray(o.raeume)?o.raeume.filter(r=>r&&typeof r.id==='string'&&typeof r.datei==='string'):[];
-  let maxR=0,maxD=0;
+  let maxR=0,maxD=0,maxN=0;
   for(const r of o.raeume){
     r.titel=String(r.titel||titelAusDatei(r.datei));r.blick=r.blick&&typeof r.blick==='object'?r.blick:{yaw:0,pitch:0,hfov:100};
     r.durchgaenge=Array.isArray(r.durchgaenge)?r.durchgaenge.filter(d=>d&&typeof d.id==='string'&&typeof d.ziel==='string'):[];
+    if(Array.isArray(r.notizen)){r.notizen=r.notizen.filter(n=>n&&typeof n.id==='string'&&NOTIZ_ART[n.art]);if(!r.notizen.length)delete r.notizen;}else delete r.notizen;
     maxR=Math.max(maxR,+(/^r(\d+)$/.exec(r.id)||[])[1]||0);for(const d of r.durchgaenge)maxD=Math.max(maxD,+(/^d(\d+)$/.exec(d.id)||[])[1]||0);
+    for(const n of r.notizen||[])maxN=Math.max(maxN,+(/^n(\d+)$/.exec(n.id)||[])[1]||0);
   }
   // Kennungen werden nie neu vergeben: der Zähler steht mindestens auf der höchsten vorhandenen Nummer
-  o.zaehler.raum=Math.max(zahl(o.zaehler.raum),maxR);o.zaehler.durchgang=Math.max(zahl(o.zaehler.durchgang),maxD);
+  o.zaehler.raum=Math.max(zahl(o.zaehler.raum),maxR);o.zaehler.durchgang=Math.max(zahl(o.zaehler.durchgang),maxD);o.zaehler.notiz=Math.max(zahl(o.zaehler.notiz),maxN);
   return o;
 }
 const raum=id=>S.rg&&S.rg.raeume.find(r=>r.id===id)||null;
@@ -315,21 +351,58 @@ async function rundgangLesen(){
 }
 /** Neue Fotos als Räume aufnehmen, geänderte merken. Gibt die Räume zurück, deren Arbeitskopie fehlt oder veraltet ist. */
 function abgleichen(){
-  const neu=[],rg=S.rg;S.fehlen=new Set();let geaendert=false;
+  const neu=[],angelegt=[],rg=S.rg;S.fehlen=new Set();let geaendert=false;
   const nachPfad=new Map(rg.raeume.map(r=>[r.datei.normalize('NFC').toLowerCase(),r]));
   for(const [pfad,f] of S.originale){
     let r=nachPfad.get(pfad.normalize('NFC').toLowerCase());
-    if(!r){r={id:'r'+(++rg.zaehler.raum),titel:titelAusDatei(pfad),datei:pfad,blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[]};rg.raeume.push(r);geaendert=true;}
+    if(!r){r={id:'r'+(++rg.zaehler.raum),titel:titelAusDatei(pfad),datei:pfad,blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[]};rg.raeume.push(r);angelegt.push(r);geaendert=true;}
     const anders=!r.original||r.original.groesse!==f.size||r.original.geaendert!==f.lastModified;
     if(anders||(!r.kopie&&!r.kein360))neu.push(r);
   }
   for(const r of rg.raeume){const pf=r.datei.normalize('NFC').toLowerCase();if(![...S.originale.keys()].some(p=>p.normalize('NFC').toLowerCase()===pf))S.fehlen.add(r.id);}
   if(!rg.start&&rg.raeume.length){rg.start=rg.raeume[0].id;geaendert=true;}
-  return{neu,geaendert};
+  return{neu,geaendert,angelegt};
 }
 function originalZu(r){for(const [p,f] of S.originale)if(gleichName(p,r.datei))return f;return null;}
 
 /** Ein Foto einmal lesen: Seitenverhältnis prüfen, Arbeitskopie (≤ 4096 breit) und Vorschau als JPG. */
+/* ---------- Aufnahmezeit: Kamera-Zeitstempel (EXIF), sonst Zeit im Dateinamen (Insta360: …_20261205_143012_…), sonst Dateidatum ---------- */
+function exifZeit(buf){
+  const d=new DataView(buf);if(d.byteLength<4||d.getUint16(0)!==0xFFD8)return null;
+  let o=2;
+  while(o+4<=d.byteLength){
+    if(d.getUint8(o)!==0xFF)return null;const typ=d.getUint8(o+1),len=d.getUint16(o+2);
+    if(typ===0xE1&&o+10<d.byteLength&&d.getUint32(o+4)===0x45786966){   // „Exif“
+      const t=o+10;if(t+8>d.byteLength)return null;const le=d.getUint16(t)===0x4949;
+      const u16=x=>d.getUint16(t+x,le),u32=x=>d.getUint32(t+x,le);
+      const ifd=(off,tag)=>{if(t+off+2>d.byteLength)return null;const n=u16(off);for(let i=0;i<n;i++){const e=off+2+i*12;if(t+e+12>d.byteLength)return null;if(u16(e)===tag)return e;}return null;};
+      const text=e=>{if(e==null)return null;const n=u32(e+4),wo=n>4?u32(e+8):e+8;let z='';for(let i=0;i<Math.min(n,19);i++){if(t+wo+i>=d.byteLength)break;z+=String.fromCharCode(d.getUint8(t+wo+i));}return z;};
+      const ifd0=u32(4),ex=ifd(ifd0,0x8769);
+      const z=(ex!=null?text(ifd(u32(ex+8),0x9003)):null)||text(ifd(ifd0,0x0132));
+      const m=z&&/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(z);
+      return m&&m[1]!=='0000'?`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`:null;
+    }
+    if(typ===0xDA)return null;o+=2+len;
+  }
+  return null;
+}
+const zwei=n=>String(n).padStart(2,'0');
+async function aufnahmeZeit(f){
+  try{const z=exifZeit(await f.slice(0,262144).arrayBuffer());if(z)return{zeit:z,quelle:'kamera'};}catch{}
+  const m=/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})[-_ T]?(\d{2})[-_.:]?(\d{2})[-_.:]?(\d{2})/.exec(f.name);
+  if(m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31&&+m[4]<24)return{zeit:`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`,quelle:'name'};
+  const d=new Date(f.lastModified);return{zeit:`${d.getFullYear()}-${zwei(d.getMonth()+1)}-${zwei(d.getDate())}T${zwei(d.getHours())}:${zwei(d.getMinutes())}:${zwei(d.getSeconds())}`,quelle:'datei'};
+}
+const zeitText=z=>{const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(z||'');return m?`${m[3]}.${m[2]}. ${m[4]}:${m[5]}`:'';};
+/** Räume stabil nach Aufnahmezeit sortieren (ohne Zeit ans Ende, sonst bleibt die Reihenfolge). */
+const nachZeit=liste=>liste.map((r,i)=>({r,i,z:r.original&&r.original.aufnahme||'9999'})).sort((a,b)=>a.z<b.z?-1:a.z>b.z?1:a.i-b.i).map(x=>x.r);
+async function zeitenNachtragen(){for(const r of S.rg.raeume){if(r.original&&r.original.aufnahme)continue;const f=originalZu(r);if(!f||!r.original)continue;const a=await aufnahmeZeit(f);r.original.aufnahme=a.zeit;r.original.zeitQuelle=a.quelle;}}
+async function nachZeitSortieren(){
+  await zeitenNachtragen();
+  const vorher=S.rg.raeume.map(r=>r.id).join();S.rg.raeume=nachZeit(S.rg.raeume);
+  if(S.rg.raeume.map(r=>r.id).join()===vorher){melde('Die Räume stehen schon in der Reihenfolge der Aufnahme.');return;}
+  speichern();seiteFuellen();melde('Räume nach Aufnahmezeit sortiert. Der Rundgang beginnt weiter im selben Raum – „Rundgang beginnt hier“ ändert das.',7000);
+}
 async function verkleinern(file){
   let bmp;try{bmp=await createImageBitmap(file);}catch{throw Error('lässt sich nicht lesen (kein gültiges JPG?)');}
   try{
@@ -351,7 +424,8 @@ async function kopienMachen(liste){
     const f=originalZu(r);if(!f)continue;
     try{
       const v=await verkleinern(f);
-      r.original={groesse:f.size,geaendert:f.lastModified,breite:v.breite,hoehe:v.hoehe};
+      const az=await aufnahmeZeit(f);
+      r.original={groesse:f.size,geaendert:f.lastModified,breite:v.breite,hoehe:v.hoehe,aufnahme:az.zeit,zeitQuelle:az.quelle};
       if(!v.ist360){r.kein360=true;delete r.kopie;continue;}
       delete r.kein360;
       await schreibe(bd,r.id+'.jpg',v.kopie);await schreibe(vd,r.id+'.jpg',v.vorschau);
@@ -389,8 +463,11 @@ async function projektOeffnen(dir){
     await rundgangLesen();
     const hatOrdner=await originaleLesen();
     await bilderLaden();                       // fehlt eine Arbeitskopie, wird sie unten neu gemacht
-    const {neu,geaendert:neuDa}=abgleichen();
+    const {neu,geaendert:neuDa,angelegt}=abgleichen();
     if(neu.length){await kopienMachen(neu);await bilderLaden();}
+    // Neue Räume nach Aufnahmezeit einreihen (hinter die schon vorhandenen); ganz neuer Rundgang → beginnt mit der ersten Aufnahme
+    if(angelegt.length>1){const alle=angelegt.length===S.rg.raeume.length;S.rg.raeume=[...S.rg.raeume.filter(r=>!angelegt.includes(r)),...nachZeit(angelegt)];
+      if(alle)S.rg.start=S.rg.raeume[0].id;}
     if(neu.length||neuDa)await speichernJetzt();
     arbeit('Plan aus PlanKit wird gelesen …',.9);
     await planLesen();
@@ -478,6 +555,55 @@ function durchgangHotspot(r,d){
     createTooltipFunc:(div)=>{div.dataset.id=d.id;const k=document.createElement('div');k.className='kreis';k.textContent='➜';const s=document.createElement('div');s.className='schild';s.textContent=z?z.titel:'(Raum fehlt)';div.append(k,s);div.title=z?'Nach „'+z.titel+'“':'';},
     clickHandlerFunc:(ev)=>{ev&&ev.stopPropagation&&ev.stopPropagation();durchgangKlick(r,d,ev);}};
 }
+/* ---------- Notizen im Bild (Befund, Messwert, Notiz) ----------
+   r.notizen=[{id:'n1',art,text,wert?,einheit?,yaw,pitch}] – Kennungen über S.rg.zaehler.notiz, nie neu vergeben. */
+const NOTIZ_ART={befund:{name:'Befund',farbe:'#c0392b',zeichen:'!'},messwert:{name:'Messwert',farbe:'#2f6fb3',zeichen:'#'},notiz:{name:'Notiz',farbe:'#d49a00',zeichen:'i'}};
+function notizText(n){if(n.art!=='messwert')return n.text||'';const w=[n.wert,n.einheit].filter(Boolean).join(' ');return (n.text?n.text+(w?': ':''):'')+w;}
+function notizHotspot(r,n){
+  return{id:n.id,pitch:zahl(n.pitch),yaw:zahl(n.yaw),cssClass:'notiz notiz-'+n.art,
+    createTooltipFunc:div=>{div.dataset.id=n.id;const p=document.createElement('div');p.className='punkt';p.textContent=NOTIZ_ART[n.art].zeichen;
+      const b=document.createElement('div');b.className='blase';const k=document.createElement('b');k.textContent=NOTIZ_ART[n.art].name;b.append(k,notizText(n));div.append(p,b);},
+    clickHandlerFunc:ev=>{ev&&ev.stopPropagation&&ev.stopPropagation();
+      if(S.modus==='bearbeiten'){notizMenue(r,n,ev);return;}
+      const d=document.querySelector(`#pano .notiz[data-id="${n.id}"]`);if(d){const auf=!d.classList.contains('offen');document.querySelectorAll('#pano .notiz.offen').forEach(x=>x.classList.remove('offen'));d.classList.toggle('offen',auf);}}};
+}
+function menueAn(ev,breite=240,hoehe=200){
+  const m=$('menue'),b=$('bild').getBoundingClientRect(),x=(ev&&ev.clientX||b.left+b.width/2)-b.left,y=(ev&&ev.clientY||b.top+b.height/2)-b.top;
+  m.style.left=Math.max(6,Math.min(x+10,b.width-breite-10))+'px';m.style.top=Math.max(6,Math.min(y+10,b.height-hoehe-10))+'px';m.classList.add('auf');
+}
+/** Formular für eine neue oder vorhandene Notiz. pos = {yaw,pitch} bei einer neuen. */
+function notizFormular(r,n,pos,ev){
+  const m=$('menue');m.textContent='';
+  const art=el('select',{id:'nzArt'},...Object.entries(NOTIZ_ART).map(([k,a])=>el('option',{value:k,text:a.name})));art.value=n?n.art:(S.letzteNotizArt||'befund');
+  const text=el('textarea',{id:'nzText',maxlength:'300',placeholder:'z. B. Rußablagerung an der Decke'});text.value=n?n.text||'':'';
+  const wert=el('input',{type:'text',id:'nzWert',maxlength:'20',placeholder:'z. B. 18'}),einheit=el('input',{type:'text',id:'nzEinheit',maxlength:'20',placeholder:'z. B. %'});
+  wert.value=n&&n.wert||'';einheit.value=n&&n.einheit||'';
+  const mw=el('div',{class:'zeile2'},el('div',{},el('label',{for:'nzWert',text:'Wert'}),wert),el('div',{},el('label',{for:'nzEinheit',text:'Einheit'}),einheit));
+  const zeige=()=>{mw.hidden=art.value!=='messwert';text.placeholder=art.value==='messwert'?'z. B. Feuchte Wand':art.value==='befund'?'z. B. Rußablagerung an der Decke':'z. B. Steckdose verschmort';};art.onchange=zeige;zeige();
+  const ok=()=>{
+    const t=text.value.trim().slice(0,300),w=wert.value.trim().slice(0,20),e=einheit.value.trim().slice(0,20);
+    if(!t&&!(art.value==='messwert'&&w)){text.focus();melde('Bitte einen kurzen Text eingeben.');return;}
+    const neu=n||{id:'n'+(++S.rg.zaehler.notiz),yaw:r2(pos.yaw),pitch:r2(pos.pitch)};
+    neu.art=art.value;neu.text=t;if(neu.art==='messwert'&&w){neu.wert=w;neu.einheit=e;}else{delete neu.wert;delete neu.einheit;}
+    if(!n){(r.notizen||(r.notizen=[])).push(neu);}
+    S.letzteNotizArt=neu.art;menueZu();geaendert();melde(n?'Notiz geändert.':`${NOTIZ_ART[neu.art].name} gesetzt.`);
+  };
+  text.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();ok();}};
+  m.append(el('b',{text:n?'Notiz ändern':'Neue Notiz'}),el('label',{for:'nzArt',text:'Art'}),art,el('label',{for:'nzText',text:'Text'}),text,mw,
+    el('div',{class:'knoepfe'},el('button',{type:'button',onclick:()=>menueZu()},'Abbrechen'),el('button',{type:'button',class:'primary',id:'nzOk',onclick:ok},'Speichern')));
+  menueAn(ev,250,300);text.focus();
+}
+function notizMenue(r,n,ev){
+  const m=$('menue');m.textContent='';
+  m.append(el('b',{text:NOTIZ_ART[n.art].name+': '+notizText(n)}));
+  const knopf=(t,fn,kl)=>m.append(el('button',{type:'button',class:kl||null,onclick:()=>{menueZu();fn();}},t));
+  knopf('Ändern',()=>notizFormular(r,n,null,ev));
+  knopf('Verschieben (neu ins Bild klicken)',()=>{S.karte.modus=null;S.setzen={verschieben:n.id};setzenAnzeigen();});
+  knopf('Löschen',()=>notizLoeschen(r,n),'weg');
+  menueAn(ev,240,170);
+}
+function notizLoeschen(r,n){r.notizen=(r.notizen||[]).filter(x=>x.id!==n.id);if(!r.notizen.length)delete r.notizen;geaendert();melde('Notiz gelöscht.');}
+function notizZeigen(n){if(S.viewer)S.viewer.lookAt(zahl(n.pitch),zahl(n.yaw),S.viewer.getHfov(),500);}
 function viewerNeu(blick){
   if(!WEBGL)return;
   const v=sichtbar();
@@ -489,12 +615,13 @@ function viewerNeu(blick){
   for(const r of v){
     const b=r.blick||{};
     scenes[r.id]={type:'equirectangular',panorama:S.urls.get(r.id),title:r.titel,yaw:zahl(b.yaw),pitch:zahl(b.pitch),hfov:zahl(b.hfov,100)||100,
-      hotSpots:r.durchgaenge.filter(d=>v.some(x=>x.id===d.ziel)||S.modus==='bearbeiten').map(d=>durchgangHotspot(r,d))};
+      hotSpots:[...r.durchgaenge.filter(d=>v.some(x=>x.id===d.ziel)||S.modus==='bearbeiten').map(d=>durchgangHotspot(r,d)),...(r.notizen||[]).map(n=>notizHotspot(r,n))]};
   }
   if(blick)Object.assign(scenes[aktuell],{yaw:blick.yaw,pitch:blick.pitch,hfov:blick.hfov});
   S.aktuell=aktuell;
   S.viewer=pannellum.viewer('pano',{default:{firstScene:aktuell,sceneFadeDuration:blick?0:500,autoLoad:true,compass:false,showFullscreenCtrl:true,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',loadButtonLabel:'Laden',bylineLabel:'',genericWebGLError:'Dieser Browser kann keine 360°-Bilder zeigen (WebGL fehlt).',textureSizeError:'Das Bild ist für diese Grafikkarte zu groß (höchstens %s Bildpunkte breit).',iOS8WebGLError:'Bitte ein neueres Gerät benutzen.',unknownError:'Unbekannter Fehler – Bild bitte neu einlesen.',noPanoramaError:'Kein Bild angegeben.',fileAccessError:'Bild nicht lesbar.',malformedURLError:'Bildadresse ungültig.',twoTouchActivate:'Mit zwei Fingern bewegen',twyTouchActivate:'Mit zwei Fingern bewegen',ctrlZoomActivate:'Strg + Mausrad zum Zoomen',cmdZoomActivate:'⌘ + Mausrad zum Zoomen'}},scenes});
-  S.viewer.on('scenechange',id=>{S.aktuell=id;S.setzen=null;S.karte.modus=null;karteFolgen();setzenAnzeigen();menueZu();seiteFuellen();});
+  S.viewer.on('scenechange',id=>{S.aktuell=id;S.setzen=null;S.karte.modus=null;karteFolgen();setzenAnzeigen();menueZu();seiteFuellen();
+    if(S.rueckweg){const z=S.rueckweg;S.rueckweg=null;S.viewer.on('load',function einmal(){S.viewer.off('load',einmal);if(S.aktuell===id&&S.modus==='bearbeiten')setzenStarten(z);});}});
   S.viewer.on('error',t=>melde('Anzeige: '+t,8000));
   $('bFoto').hidden=false;karteFolgen();karteZeigen();
 }
@@ -506,19 +633,42 @@ $('pano').addEventListener('pointerdown',e=>{druck={x:e.clientX,y:e.clientY};},t
 $('pano').addEventListener('pointerup',e=>{
   const d=druck;druck=null;if(!d||!S.setzen||!S.viewer)return;
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;
-  if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.pnlm-controls-container')))return;
-  const [pitch,yaw]=S.viewer.mouseEventToCoords(e);durchgangAnlegen(S.setzen.ziel,pitch,yaw);
+  if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.notiz')||e.target.closest('.pnlm-controls-container')))return;
+  const [pitch,yaw]=S.viewer.mouseEventToCoords(e),r=raum(S.aktuell);
+  if(S.setzen.notiz){S.setzen=null;setzenAnzeigen();if(r)notizFormular(r,null,{yaw,pitch},e);return;}
+  if(S.setzen.verschieben){const n=r&&(r.notizen||[]).find(x=>x.id===S.setzen.verschieben);S.setzen=null;setzenAnzeigen();if(n){n.yaw=r2(yaw);n.pitch=r2(pitch);geaendert();melde('Notiz verschoben.');}return;}
+  durchgangAnlegen(S.setzen.ziel,pitch,yaw);
 },true);
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.setzen||S.karte.modus){S.setzen=null;S.karte.modus=null;setzenAnzeigen();karteZeigen();}menueZu();}});
-function setzenStarten(ziel){if(!ziel)return;S.karte.modus=null;S.setzen={ziel};setzenAnzeigen();karteZeigen();}
+/** Ungefähre Richtung (yaw) von Raum r zu Raum z aus dem Grundriss – nur wenn beide einen Standort im selben Plan haben und r ausgerichtet ist. */
+function richtungZu(r,z){
+  if(!S.plan||!r||!z||!r.plan||!z.plan||!Number.isFinite(r.plan.nord))return null;
+  const g=geschoss(r.plan.g);if(!g||geschoss(z.plan.g)!==g)return null;
+  const a=kartePunkte(g),p=a.find(x=>x.id===r.id),q=a.find(x=>x.id===z.id);if(!p||!q||Math.hypot(q.x-p.x,q.y-p.y)<1)return null;
+  let yaw=Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI-r.plan.nord;yaw=((yaw%360)+540)%360-180;return{yaw:r2(yaw),pitch:-5};
+}
+function vorschlagWeg(){try{S.viewer&&S.viewer.removeHotSpot('vorschlag');}catch{}}
+function setzenStarten(ziel){
+  if(!ziel)return;S.karte.modus=null;S.setzen={ziel};vorschlagWeg();
+  const vs=richtungZu(raum(S.aktuell),raum(ziel));
+  if(vs&&S.viewer){S.setzen.vorschlag=vs;
+    S.viewer.addHotSpot({id:'vorschlag',yaw:vs.yaw,pitch:vs.pitch,cssClass:'durchgang vorschlag',createTooltipFunc:div=>{const k=document.createElement('div');k.className='kreis';k.textContent='?';const t=document.createElement('div');t.className='schild';t.textContent='Vorschlag aus dem Plan';div.append(k,t);},
+      clickHandlerFunc:ev=>{ev&&ev.stopPropagation&&ev.stopPropagation();vorschlagUebernehmen();}});
+    S.viewer.lookAt(0,vs.yaw,S.viewer.getHfov(),500);}
+  setzenAnzeigen();karteZeigen();
+}
+function vorschlagUebernehmen(){const z=S.setzen&&S.setzen.vorschlag;if(z)durchgangAnlegen(S.setzen.ziel,z.pitch,z.yaw);}
 function setzenAnzeigen(){
   const h=$('hinweis'),km=S.karte.modus;$('bild').classList.toggle('setzen',!!S.setzen);
   $('fadenkreuz').hidden=km!=='richtung';$('karte').classList.toggle('waehlen',!!km);
+  if(!S.setzen||!S.setzen.vorschlag)vorschlagWeg();
   if(!S.setzen&&!km){h.classList.remove('auf');return;}
   h.textContent='';
   const knopf=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;h.append(b);};
   const r=raum(S.aktuell);
-  if(S.setzen){h.append(`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“ (Esc bricht ab)`);knopf('Abbrechen',()=>{S.setzen=null;setzenAnzeigen();});}
+  if(S.setzen){h.append(S.setzen.notiz?'Klick jetzt im Bild auf die Stelle, zu der die Notiz gehört (Esc bricht ab)':S.setzen.verschieben?'Klick jetzt im Bild auf die neue Stelle der Notiz (Esc bricht ab)':`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“`+(S.setzen.vorschlag?' – oder übernimm den gestrichelten Vorschlag aus dem Plan':'')+' (Esc bricht ab)');
+    if(S.setzen.vorschlag)knopf('Vorschlag übernehmen',vorschlagUebernehmen);
+    knopf('Abbrechen',()=>{S.setzen=null;setzenAnzeigen();});}
   else if(km==='standort'){h.append(`Klick im Plan (unten rechts) auf die Stelle, an der du „${r?r.titel:''}“ fotografiert hast (Esc bricht ab)`);knopf('Abbrechen',kartenModusEnde);}
   else{h.append('Blickrichtung: Dreh das Bild, bis das gelbe Kreuz in der Mitte auf etwas zeigt, das du im Plan wiederfindest – z. B. eine Tür oder ein Fenster. Dann klick im Plan genau auf diese Stelle.');knopf('Überspringen',kartenModusEnde);}
   h.classList.add('auf');
@@ -528,7 +678,8 @@ function durchgangAnlegen(ziel,pitch,yaw){
   const d={id:'d'+(++S.rg.zaehler.durchgang),ziel,pitch:r2(pitch),yaw:r2(yaw)};
   r.durchgaenge.push(d);S.setzen=null;setzenAnzeigen();geaendert();
   const z=raum(ziel),rueck=z&&z.durchgaenge.some(x=>x.ziel===r.id);
-  melde(`Durchgang nach „${z.titel}“ gesetzt.`+(rueck?'':` Tipp: Setz in „${z.titel}“ auch den Weg zurück.`),6000);
+  if(rueck||!sichtbar().includes(z)){melde(`Durchgang nach „${z.titel}“ gesetzt.`,5000);return;}
+  melde(`Durchgang nach „${z.titel}“ gesetzt. Jetzt den Weg zurück?`,12000,{text:'Weg zurück setzen',fn:()=>{S.rueckweg=r.id;zuRaum(z.id);}});
 }
 function durchgangKlick(r,d,ev){
   if(S.modus!=='bearbeiten'){if(raum(d.ziel)&&sichtbar().some(x=>x.id===d.ziel))zuRaum(d.ziel);return;}
@@ -790,6 +941,13 @@ function seiteFuellen(){
         r.plan&&g?el('button',{class:'btn klein',type:'button',id:'bRichtung',title:'Damit die Karte zeigt, wohin man gerade schaut',onclick:()=>kartenModus('richtung')},'Blickrichtung ausrichten'):null,
         r.plan?el('button',{class:'btn klein',type:'button',id:'bPlanWeg',onclick:()=>{delete r.plan;speichern();seiteFuellen();}},'aus dem Plan nehmen'):null));
     }
+    s.append(el('h3',{text:'Notizen in diesem Raum'}));
+    s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bNotiz',title:'Danach ins Bild klicken: Befund, Messwert oder Notiz an genau dieser Stelle',onclick:()=>{S.karte.modus=null;S.setzen={notiz:true};menueZu();setzenAnzeigen();karteZeigen();}},'+ Notiz setzen')));
+    if(!(r.notizen||[]).length)s.append(el('p',{class:'leise',text:'Noch keine. Zum Beispiel Rußspuren, Schäden oder Messwerte direkt im Bild markieren.'}));
+    for(const n of r.notizen||[])s.append(el('div',{class:'nz','data-id':n.id,title:'Im Bild zeigen',onclick:e=>{if(!e.target.closest('button'))notizZeigen(n);}},
+      el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:notizText(n)}),
+      el('button',{class:'btn klein',type:'button',title:'Notiz ändern',onclick:e=>{notizZeigen(n);notizFormular(r,n,null,e);}},'ändern'),
+      el('button',{class:'btn klein',type:'button',title:'Notiz löschen',onclick:()=>notizLoeschen(r,n)},'löschen')));
     s.append(el('h3',{text:'Durchgänge von hier'}));
     const andere=v.filter(x=>x.id!==r.id);
     if(!andere.length)s.append(el('p',{class:'leise',text:'Für Durchgänge braucht es mindestens zwei Räume.'}));
@@ -803,14 +961,19 @@ function seiteFuellen(){
         el('button',{class:'btn klein',type:'button',title:'Im Bild zeigen',onclick:()=>S.viewer.lookAt(d.pitch,d.yaw,S.viewer.getHfov(),500)},'zeigen'),
         el('button',{class:'btn klein',type:'button',title:'Durchgang löschen',onclick:()=>{r.durchgaenge=r.durchgaenge.filter(x=>x.id!==d.id);geaendert();}},'löschen')));}
   }
+  if(!bearb&&r&&(r.notizen||[]).length){
+    s.append(el('h3',{text:'Notizen hier'}));
+    for(const n of r.notizen)s.append(el('div',{class:'nz','data-id':n.id,title:'Im Bild zeigen',onclick:()=>notizZeigen(n)},el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:NOTIZ_ART[n.art].name+': '+notizText(n)})));
+  }
   s.append(el('h3',{text:bearb?'Alle Räume (Reihenfolge, ein-/ausblenden)':'Räume'}));
+  if(bearb&&S.rg.raeume.length>1&&!S.demo)s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bZeit',title:'Ordnet die Räume so, wie sie vor Ort fotografiert wurden (Uhrzeit aus dem Foto). Ändert nur die Reihenfolge.',onclick:()=>nachZeitSortieren()},'Nach Aufnahmezeit sortieren')));
   const liste=bearb?S.rg.raeume:v;
   if(!liste.length)s.append(el('p',{class:'leise',text:'Noch keine Räume.'}));
   liste.forEach((x,i)=>{
     const hat=v.includes(x);
     const zeile=el('div',{class:'raum'+(x.id===S.aktuell?' akt':'')+(hat?'':' aus'),'data-id':x.id,title:hat?'Diesen Raum ansehen':''},
       S.vorschau.has(x.id)?el('img',{src:S.vorschau.get(x.id),alt:''}):el('img',{alt:''}),
-      el('div',{class:'t'},el('b',{text:x.titel}),el('span',{text:x.kein360?'kein 360°-Foto':!S.urls.has(x.id)?'Bild fehlt – neu einlesen':x.aus?'ausgeblendet':`${x.durchgaenge.length} Durchg${x.durchgaenge.length===1?'ang':'änge'}`+(S.rg.start===x.id?' · Start':'')})));
+      el('div',{class:'t'},el('b',{text:x.titel}),el('span',{text:x.kein360?'kein 360°-Foto':!S.urls.has(x.id)?'Bild fehlt – neu einlesen':x.aus?'ausgeblendet':`${x.durchgaenge.length} Durchg${x.durchgaenge.length===1?'ang':'änge'}`+((x.notizen||[]).length?` · ${x.notizen.length} Notiz${x.notizen.length===1?'':'en'}`:'')+(S.rg.start===x.id?' · Start':'')+(bearb&&x.original&&x.original.aufnahme?' · '+zeitText(x.original.aufnahme):'')})));
     if(hat)zeile.onclick=e=>{if(e.target.closest('button'))return;zuRaum(x.id);};
     if(bearb){
       const pf=el('div',{class:'pf'},
@@ -911,8 +1074,8 @@ function beispielPlan(){
 }
 async function beispielZeigen(){
   allesLeeren();S.demo=true;S.name='Beispiel-Rundgang';S.nr='';
-  const rg=leererRundgang();rg.zaehler={raum:2,durchgang:2};rg.start='r1';
-  rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],kopie:{},plan:{g:'p',x:260,y:300,pw:1000,ph:600,nord:0}},
+  const rg=leererRundgang();rg.zaehler={raum:2,durchgang:2,notiz:1};rg.start='r1';
+  rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],notizen:[{id:'n1',art:'befund',text:'Rußfahne über der Tür (Beispiel)',yaw:-8,pitch:24}],kopie:{},plan:{g:'p',x:260,y:300,pw:1000,ph:600,nord:0}},
              {id:'r2',titel:'Flur (Beispiel)',datei:'Flur.jpg',blick:{yaw:180,pitch:0,hfov:100},durchgaenge:[{id:'d2',ziel:'r1',pitch:-2,yaw:-90}],kopie:{},plan:{g:'p',x:740,y:300,pw:1000,ph:600,nord:-90}}];
   S.rg=rg;
   S.plan={datei:'Beispiel',geschosse:[{key:'p',name:'Plan',pw:1000,ph:600,bild:beispielPlan(),proben:[{x:120,y:110},{x:400,y:470},{x:860,y:140}]}]};
@@ -925,11 +1088,20 @@ async function beispielZeigen(){
 const blobZuDataUrl=b=>new Promise((ok,nein)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>nein(r.error);r.readAsDataURL(b);});
 const htmlText=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /** Baut den Rundgang als eigenständige HTML-Datei: Pannellum, Bilder (Arbeitskopien) und Räume stecken darin. */
-async function weitergabeBauen(){
+const NOTIZ_CSS=`.notiz{width:26px;height:26px;cursor:pointer}
+.notiz .punkt{width:26px;height:26px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 14px/22px "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.notiz-befund .punkt{background:#c0392b}.notiz-messwert .punkt{background:#2f6fb3}.notiz-notiz .punkt{background:#d49a00}
+.notiz .blase{position:absolute;left:32px;top:-3px;background:#fff;color:#21303e;border-left:4px solid #888;padding:5px 9px;border-radius:6px;font:13px/1.35 "Segoe UI",system-ui,sans-serif;white-space:pre-wrap;width:max-content;max-width:260px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}
+.notiz .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
+.notiz:hover .blase,.notiz.offen .blase{display:block}`;
+async function weitergabeBauen(opt={}){
+  const mitNotizen=opt.notizen!==false;
   const v=sichtbar();const raeume=[];
   let i=0;for(const r of v){i++;arbeit(`Bild ${i} von ${v.length} wird eingepackt …`,(i-1)/v.length);
     const blob=await (await fetch(S.urls.get(r.id))).blob();
     const e={id:r.id,titel:r.titel,bild:await blobZuDataUrl(blob),blick:r.blick,durchgaenge:r.durchgaenge.filter(d=>v.some(x=>x.id===d.ziel)).map(d=>({ziel:d.ziel,pitch:d.pitch,yaw:d.yaw}))};
+    if(mitNotizen&&(r.notizen||[]).length)e.notizen=r.notizen.map(n=>({art:n.art,name:NOTIZ_ART[n.art].name,zeichen:NOTIZ_ART[n.art].zeichen,text:notizText(n),yaw:n.yaw,pitch:n.pitch}));
     const g=r.plan&&geschoss(r.plan.g);
     if(g){const p=kartePunkte(g).find(x=>x.id===r.id);if(p)e.plan={g:g.key,x:r2(p.x),y:r2(p.y),...(Number.isFinite(p.nord)?{nord:p.nord}:{})};}
     raeume.push(e);}
@@ -962,6 +1134,7 @@ html,body{height:100%;margin:0;font-family:"Segoe UI",system-ui,sans-serif;backg
 .durchgang .schild{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:rgba(20,30,45,.85);color:#fff;font-size:13px;padding:3px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
 .pnlm-controls-container{top:56px}
 .pnlm-panorama-info{display:none!important}
+${NOTIZ_CSS}
 #karte{position:absolute;right:12px;bottom:64px;z-index:3;width:250px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.4);display:none;color:#21303e}
 #karte.gross{width:min(540px,80vw)}
 #karte .kk{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;font-size:12px;border-bottom:1px solid #dce8f5}
@@ -978,7 +1151,9 @@ var D=${json};
 var titel={};D.raeume.forEach(function(r){titel[r.id]=r.titel;});
 var scenes={};D.raeume.forEach(function(r){var b=r.blick||{};scenes[r.id]={type:'equirectangular',panorama:r.bild,title:r.titel,yaw:+b.yaw||0,pitch:+b.pitch||0,hfov:+b.hfov||100,
   hotSpots:r.durchgaenge.map(function(d){return{pitch:d.pitch,yaw:d.yaw,cssClass:'durchgang',clickHandlerFunc:function(){v.loadScene(d.ziel);},
-    createTooltipFunc:function(div){var k=document.createElement('div');k.className='kreis';k.textContent='\\u279c';var s=document.createElement('div');s.className='schild';s.textContent=titel[d.ziel];div.appendChild(k);div.appendChild(s);}};})};});
+    createTooltipFunc:function(div){var k=document.createElement('div');k.className='kreis';k.textContent='\\u279c';var s=document.createElement('div');s.className='schild';s.textContent=titel[d.ziel];div.appendChild(k);div.appendChild(s);}};}).concat((r.notizen||[]).map(function(n){var ich;return{pitch:n.pitch,yaw:n.yaw,cssClass:'notiz notiz-'+n.art,
+    clickHandlerFunc:function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var auf=!ich.classList.contains('offen');[].forEach.call(document.querySelectorAll('.notiz.offen'),function(x){x.classList.remove('offen');});if(auf)ich.classList.add('offen');},
+    createTooltipFunc:function(div){ich=div;var p=document.createElement('div');p.className='punkt';p.textContent=n.zeichen;var b=document.createElement('div');b.className='blase';var k=document.createElement('b');k.textContent=n.name;b.appendChild(k);b.appendChild(document.createTextNode(n.text));div.appendChild(p);div.appendChild(b);}};}))};});
 var v=pannellum.viewer('pano',{default:{firstScene:D.start,sceneFadeDuration:500,autoLoad:true,compass:false,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',bylineLabel:''}},scenes:scenes});
 var leiste=document.getElementById('raeume');
 D.raeume.forEach(function(r){var b=document.createElement('button');b.textContent=r.titel;b.dataset.id=r.id;b.onclick=function(){v.loadScene(r.id);};leiste.appendChild(b);});
@@ -1010,12 +1185,20 @@ document.getElementById('kg').onclick=function(){kk.classList.toggle('gross');le
   arbeit(null);
   return new Blob([html],{type:'text/html'});
 }
-async function weitergeben(){
-  if(!sichtbar().length)return;
+/** Vor dem Weitergeben fragen, was mit hinein soll – nur wenn es etwas zu wählen gibt. */
+function weitergeben(){
+  const v=sichtbar();if(!v.length)return;
+  const notizen=v.some(r=>(r.notizen||[]).length);
+  if(!notizen){weitergebenJetzt({});return;}
+  const d=$('wgDialog');$('wgNotizen').checked=true;
+  d.onclose=()=>{if(d.returnValue==='ja')weitergebenJetzt({notizen:$('wgNotizen').checked});};
+  d.returnValue='';d.showModal();
+}
+async function weitergebenJetzt(opt){
   const name=((S.demo?'Beispiel':S.nr||S.name)+' Rundgang 360').replace(/[\\/:*?"<>|]+/g,' ').trim()+'.html';
   let ziel=null;
   if(window.showSaveFilePicker){try{ziel=await window.showSaveFilePicker({suggestedName:name,id:'rundgangkit-weitergabe',types:[{description:'Rundgang (HTML-Datei)',accept:{'text/html':['.html']}}]});}catch(e){if(e&&e.name==='AbortError')return;ziel=null;}}
-  let blob;try{blob=await weitergabeBauen();}catch(e){arbeit(null);melde('Einpacken fehlgeschlagen: '+(e.message||e),9000);return;}
+  let blob;try{blob=await weitergabeBauen(opt);}catch(e){arbeit(null);melde('Einpacken fehlgeschlagen: '+(e.message||e),9000);return;}
   const mb=(blob.size/1048576).toLocaleString('de-DE',{maximumFractionDigits:1});
   try{
     if(ziel){const w=await ziel.createWritable();await w.write(blob);await w.close();}

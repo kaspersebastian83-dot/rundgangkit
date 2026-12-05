@@ -13,6 +13,26 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.3.0 (05.12.2026) – Notizen im Bild und schneller Aufbau
+
+Plan: `claude/rundgangkit-ausbau-plan.md` (Punkte 1 und 2; gebaut nach den Empfehlungen F1–F4, Antworten stehen noch aus).
+
+- **Notizen im Bild** (Punkt 1): Bearbeiten → „+ Notiz setzen“, ins Bild klicken, Art wählen – **Befund** (rot, „!“), **Messwert**
+  (blau, „#“, mit Wert und Einheit) oder **Notiz** (gelb, „i“) – und kurzen Text eingeben (Strg + Enter speichert). Im Bild anklicken
+  (Bearbeiten) → Ändern / Verschieben / Löschen; Liste je Raum in der Spalte, Klick dreht das Bild dorthin. Ansehen: Blase beim
+  Darüberfahren oder Antippen, Liste „Notizen hier“. Gespeichert als `notizen: [{id n1…, art, text, wert?, einheit?, yaw, pitch}]`,
+  Zähler `zaehler.notiz` (nie neu vergeben). Nicht auf „Ansicht als Foto“ (wie K7).
+- **Weitergeben** fragt jetzt, wenn es Notizen gibt: Haken „Notizen und Befunde im Bild“ (vorher an, F1). Ohne Haken steht keine Notiz in der Datei.
+- **Aufnahmezeit** (Punkt 2): je Foto aus dem Kamera-Zeitstempel (EXIF DateTimeOriginal), sonst aus dem Dateinamen
+  (`…20261205_143012…`), sonst Dateidatum – in `original.aufnahme` / `original.zeitQuelle`. Neue Räume werden danach eingereiht;
+  ein ganz neuer Rundgang beginnt mit der ersten Aufnahme. Vorhandene Reihenfolgen ändern sich nur über den Knopf
+  **„Nach Aufnahmezeit sortieren“** (F3). Die Uhrzeit steht im Bearbeiten in der Raumliste.
+- **Weg zurück mit einem Klick:** Nach einem Durchgang ohne Rückweg steht in der Meldung „Weg zurück setzen“ – springt in den Zielraum
+  und wartet dort auf den Klick in die Tür.
+- **Pfeil-Vorschlag aus dem Plan** (F4): Haben beide Räume einen Standort im selben Plan und der aktuelle eine Blickrichtung, zeigt
+  „Durchgang setzen nach …“ einen gestrichelten Vorschlag-Pfeil in Richtung des Zielraums und dreht das Bild dorthin.
+  „Vorschlag übernehmen“ oder selbst in die Tür klicken.
+
 ## 0.2.0 (05.12.2026) – Grundriss-Karte und „Ansicht als Foto“
 
 - **Originale jetzt in `Fotos/_360`** (K1). Grund: FotoKit liest Unterordner von `Fotos` mit und hätte `Fotos/360` als normale Fotos
@@ -89,7 +109,7 @@ NODE_PATH=<node_modules mit playwright> node tests/rundgang-check.cjs
 Die Browser-Prüfung legt im privaten Dateisystem des Browsers ein erfundenes Archiv an (gezeichnete 360°-Bilder 6000 × 3000 und
 4096 × 2048, ein flaches Foto, eine .insp-Datei, ein Projekt ohne Fotos, ein Projekt vor Spektron) und prüft: Öffnen aus der
 Projektzentrale, Verkleinern, gelbe Zeilen, Durchgang setzen per Klick, Umbenennen, Startblick, Raumwechsel, Neu laden ohne neue
-Kopien, Verschieben aus `Fotos/360`, Grundriss-Karte (Plan aus einer erfundenen PlanKit-Datei mit zwei Blättern, Standort und
+Kopien, Verschieben aus `Fotos/360`, Notizen (setzen, Messwert, verschieben, Blase, Weitergabe mit/ohne), Aufnahmezeit aus EXIF und Dateiname, Sortieren, Pfeil-Vorschlag aus dem Plan, „Weg zurück setzen“, Grundriss-Karte (Plan aus einer erfundenen PlanKit-Datei mit zwei Blättern, Standort und
 Blickrichtung per Klick, Raumwechsel über die Karte), Ansicht als Foto (Bildschirmmitte und gerechnetes Foto zeigen dieselbe Stelle:
 rote Marke bei yaw 90, blaue bei 45° nach oben), Fotos hinzufügen, Schutz vor Überschreiben, die weitergegebene Datei (auch schmal mit Touch), Beispiel, keine Anfrage ins
 Internet, keine Fehler. Bildschirmfotos in `tests/out/`.
