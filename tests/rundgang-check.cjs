@@ -61,9 +61,9 @@ const schritt=t=>console.log('✓ '+t);
     await archiv.getDirectoryHandle(LEER,{create:true}).then(d=>d.getDirectoryHandle('_Spektron',{create:true}));
     await archiv.getDirectoryHandle(ALT,{create:true});
   },[PROJ,LEER,ALT]);
-  const lies=async(p,pfad)=>p.evaluate(async([PROJ,pfad])=>{let d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');d=await d.getDirectoryHandle(PROJ);
+  const lies=async(p,pfad,proj=PROJ)=>p.evaluate(async([PROJ,pfad])=>{let d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');d=await d.getDirectoryHandle(PROJ);
     const t=pfad.split('/');for(const n of t.slice(0,-1))d=await d.getDirectoryHandle(n);const f=await (await d.getFileHandle(t.at(-1))).getFile();
-    if(/\.jpe?g$/.test(pfad)){const b=await createImageBitmap(f);const r={w:b.width,h:b.height,size:f.size,mod:f.lastModified};b.close();return r;}return{text:await f.text(),mod:f.lastModified};},[PROJ,pfad]);
+    if(/\.jpe?g$/.test(pfad)){const b=await createImageBitmap(f);const r={w:b.width,h:b.height,size:f.size,mod:f.lastModified};b.close();return r;}return{text:await f.text(),mod:f.lastModified};},[proj,pfad]);
 
   // 1) Aus der Projektzentrale öffnen → Fotos werden gefunden, verkleinert, gespeichert
   await page.goto(url+'#projekt='+encodeURIComponent(PROJ));
@@ -385,6 +385,7 @@ const schritt=t=>console.log('✓ '+t);
   await page.waitForFunction(()=>S.rg&&S.rg.raeume.length===3&&S.viewer&&S.viewer.isLoaded&&S.viewer.isLoaded(),null,{timeout:30000});
   assert.deepEqual(await page.evaluate(()=>S.rg.raeume.map(r=>[r.id,r.titel])),[['r2','Kueche'],['r1','Flur'],['r3','Flur saniert']]);
   await page.evaluate(()=>{S.rg.raeume[0].durchgaenge=[{id:'d1',ziel:'r1',yaw:0,pitch:-3}];S.rg.raeume[1].durchgaenge=[{id:'d2',ziel:'r2',yaw:180,pitch:-3}];S.rg.zaehler.durchgang=2;geaendert();});
+  await page.waitForFunction(()=>S.viewer&&S.viewer.isLoaded());   // erst fertig laden lassen – sonst meldet Pannellum beim Neuaufbau einen Fehler
   await page.click('#mBearbeiten');await page.evaluate(()=>S.viewer.loadScene('r3'));await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded()&&document.getElementById('vorherWahl'));
   await page.selectOption('#vorherWahl','r1');
   await page.waitForFunction(()=>S.rg.raeume[2].vorher&&document.getElementById('meldeKnopf'));
@@ -401,7 +402,7 @@ const schritt=t=>console.log('✓ '+t);
   // Ansehen: Pfeil aus der Küche führt jetzt in den neuen Stand; Vergleich dreht gemeinsam
   await page.click('#mAnsehen');await page.evaluate(()=>S.viewer.loadScene('r2'));await page.waitForFunction(()=>S.aktuell==='r2'&&S.viewer.isLoaded());
   assert.equal(await page.locator('#pano .durchgang .schild').first().textContent(),'Flur saniert');
-  await page.locator('#pano .durchgang').first().click({force:true});await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded());
+  await page.locator('#pano .durchgang').first().waitFor({state:'visible'});await page.locator('#pano .durchgang').first().click({force:true});await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded());
   assert.equal(await page.isVisible('#bVergleich'),true);
   await page.evaluate(()=>S.viewer.lookAt(0,90,90,false));
   await page.click('#bVergleich');await page.waitForFunction(()=>S.vergleich&&S.vergleich.va.isLoaded()&&S.vergleich.vb.isLoaded(),null,{timeout:20000});
@@ -425,6 +426,86 @@ const schritt=t=>console.log('✓ '+t);
   assert.ok(Math.abs(await p4.evaluate(()=>vgO.va.getYaw()))<1);
   await shot('8c-weitergabe',p4);await p4.close();
   schritt('Vorher/Nachher: früherer Stand zugeordnet und aus dem Rundgang genommen, Ausrichtung per Klick (Versatz -90), Durchgänge übernommen und umgeleitet, Bilder drehen gemeinsam (nebeneinander und Schieber), auch in der weitergegebenen Datei');
+
+  // 8d) Proben aus PlanKit im Bild – Lage aus dem Plan (mit Maßstab), Farbe nach Laborergebnis, Korrekturen je Raum, Weitergabe nur auf Wunsch
+  const PB='26.0704 Probenbild Dr.Ka';
+  await page.evaluate(async P=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const pj=await a.getDirectoryHandle(P,{create:true});
+    const sp=await pj.getDirectoryHandle('_Spektron',{create:true});const f=await (await pj.getDirectoryHandle('Fotos',{create:true})).getDirectoryHandle('_360',{create:true});
+    const schreibe=async(d,n,b)=>{const w=await (await d.getFileHandle(n,{create:true})).createWritable();await w.write(b);await w.close();};
+    const bild=async farbe=>{const c=new OffscreenCanvas(2048,1024),x=c.getContext('2d');x.fillStyle=farbe;x.fillRect(0,0,2048,1024);x.fillStyle='#fff';x.fillRect(0,500,2048,24);return c.convertToBlob({type:'image/jpeg'});};
+    await schreibe(f,'Wohnzimmer.jpg',await mitExif(await bild('#8a7'),'2026:12:01 09:00:00'));
+    await schreibe(f,'Bad.jpg',await mitExif(await bild('#78a'),'2026:12:01 09:05:00'));
+    await schreibe(sp,'_Projekt.json',JSON.stringify({nr:'26.0704',nutzung:'Wohnen'}));
+    const c=new OffscreenCanvas(1000,600),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1000,600);x.strokeRect(20,20,960,560);
+    const png=await new Promise(async ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(await c.convertToBlob({type:'image/png'}));});
+    const pk=await sp.getDirectoryHandle('PlanKit',{create:true});
+    await schreibe(pk,`Probenplan ${P}.probenplan`,JSON.stringify({format:'probenplan',version:7,active:0,plan:{name:'EG',width:1000,height:600,data:png,calibration:{units:100,meters:1}},markers:[
+      {id:'s1',kind:'sample',label:'P1',x:500,y:300,surface:'floor',lab:{art:'PAK',werte:[{p:'Summe 16 EPA-PAK',r:'48',u:'µg/m²'}]}},
+      {id:'s2',kind:'sample',label:'P2',x:300,y:100,surface:'ceiling',lab:{art:'Chlorid',werte:[{p:'Chlorid',r:'7,5',u:'µg/cm²'}]}},
+      {id:'s3',kind:'sample',label:'P3',x:900,y:300,surface:'wall'},
+      {id:'s4',kind:'sample',label:'P4',x:560,y:300,surface:'floor'},
+      {id:'b1',kind:'fire',label:'B1',x:320,y:320}]}));
+  },PB);
+  await page.goto(url+'#projekt='+encodeURIComponent(PB));
+  await page.waitForFunction(()=>S.rg&&S.rg.raeume.length===2&&S.plan&&S.viewer&&S.viewer.isLoaded&&S.viewer.isLoaded(),null,{timeout:30000});
+  const [WZ,BAD]=await page.evaluate(()=>['Wohnzimmer','Bad'].map(t=>S.rg.raeume.find(r=>r.titel===t).id));
+  await page.evaluate(([a,b])=>{raum(a).plan={g:'p',x:300,y:300,pw:1000,ph:600,nord:0};raum(b).plan={g:'p',x:800,y:300,pw:1000,ph:600,nord:0};S.aktuell=a;geaendert();},[WZ,BAD]);
+  await page.waitForFunction(a=>S.aktuell===a&&S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===2,WZ);
+  const pLage=await page.evaluate(id=>probenIn(raum(id)).hier.map(l=>[l.p.id,Math.round(l.yaw),Math.round(l.pitch*10)/10,l.p.b.farbe]),WZ);
+  assert.deepEqual(pLage,[['s1',0,-38.7,'#e0453a'],['s2',-90,26.6,'#f0a030']]);   // 2 m entfernt: Boden atan(1,6/2), Decke atan(1,0/2); PAK 48 µg/m² über Referenz (Wohnen), Chlorid 7,5 im Bereich
+  assert.deepEqual(await page.evaluate(id=>probenIn(raum(id)).hier.map(l=>[l.p.id,Math.round(l.yaw),Math.round(l.pitch*10)/10,l.p.b.stufe]),BAD),[['s3',0,-16.7,'noch kein Laborergebnis'],['s4',-180,-33.7,'noch kein Laborergebnis']]);
+  // Bearbeiten: Liste, Kamerahöhe, Verschieben, Ausblenden, „auch hier zeigen“
+  await page.click('#mBearbeiten');await page.waitForSelector('#probenStand');
+  assert.match(await page.locator('#probenStand').textContent(),/2 Proben in diesem Bild/);
+  assert.equal(await page.locator('.pb[data-id="s4"] button').textContent(),'auch hier zeigen');
+  await page.fill('#kamHoehe','1.2');await page.locator('#kamHoehe').dispatchEvent('change');
+  await page.waitForFunction(()=>S.rg.kamerahoehe===1.2&&S.viewer.isLoaded());
+  assert.equal(await page.evaluate(id=>Math.round(probenIn(raum(id)).hier[0].pitch*10)/10,WZ),-31);
+  await page.evaluate(()=>S.viewer.lookAt(-10,45,90,false));await page.waitForTimeout(200);
+  await page.locator('#pano .probe[data-id="s1"]').click({force:true});
+  await page.waitForSelector('#menue.auf');assert.match(await page.locator('#menue').textContent(),/Probe P1 · PAK: 48 µg\/m².*Verschieben.*ausblenden/);
+  await page.click('#menue >> text=Verschieben');
+  assert.match(await page.locator('#hinweis').textContent(),/Stelle, an der die Probe genommen wurde/);
+  const pbx=await page.locator('#pano').boundingBox();await page.mouse.click(pbx.x+pbx.width/2,pbx.y+pbx.height/2);
+  await page.waitForFunction(id=>raum(id).proben&&raum(id).proben.s1&&S.viewer.isLoaded(),WZ);
+  let pFest=await page.evaluate(id=>raum(id).proben.s1,WZ);assert.ok(Math.abs(pFest.yaw-45)<2&&Math.abs(pFest.pitch+10)<2,JSON.stringify(pFest));
+  assert.match(await page.locator('.pb[data-id="s1"]').textContent(),/von Hand/);
+  await page.evaluate(()=>S.viewer.lookAt(20,-90,90,false));await page.waitForSelector('#pano .probe[data-id="s2"]');await page.locator('#pano .probe[data-id="s2"]').click({force:true});
+  await page.click('#menue >> text=In diesem Raum ausblenden');
+  await page.waitForFunction(id=>raum(id).proben.s2&&raum(id).proben.s2.aus&&S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===1,WZ);
+  await page.click('.pb[data-id="s2"] >> text=wieder zeigen');await page.waitForFunction(id=>!raum(id).proben.s2&&S.viewer.isLoaded(),WZ);
+  await page.click('.pb[data-id="s4"] >> text=auch hier zeigen');await page.waitForFunction(id=>raum(id).proben.s4&&raum(id).proben.s4.zeigen&&S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===3,WZ);
+  await page.click('.pb[data-id="s1"]');await page.waitForTimeout(800);   // Zeile anklicken zeigt die Probe
+  await page.locator('#pano .probe[data-id="s1"]').click({force:true});await page.click('#menue >> text=Lage wieder aus dem Plan');
+  await page.waitForFunction(id=>!raum(id).proben.s1&&S.viewer.isLoaded(),WZ);
+  await page.waitForTimeout(900);
+  const pGesp=JSON.parse((await lies(page,'_Spektron/RundgangKit/_Rundgang.json',PB)).text);
+  assert.equal(pGesp.kamerahoehe,1.2);assert.deepEqual(pGesp.raeume.find(r=>r.id===WZ).proben,{s4:{zeigen:true}});
+  // Ansehen: Proben-Liste, Blase mit Ergebnis, abschaltbar
+  await page.click('#mAnsehen');await page.waitForFunction(()=>S.viewer.isLoaded()&&document.getElementById('probenAn'));
+  assert.equal(await page.locator('.pb').count(),3);
+  await page.evaluate(()=>S.viewer.lookAt(-30,0,100,false));await page.waitForTimeout(300);
+  await page.locator('#pano .probe[data-id="s1"]').click({force:true});
+  assert.match(await page.locator('#pano .probe.offen .blase').textContent(),/Aufsicht.*Σ16 EPA-PAK: 48 µg\/m².*Referenzwert erreicht/s);
+  await shot('8d-proben');
+  await page.uncheck('#probenAn');await page.waitForFunction(()=>S.viewer.isLoaded()&&!document.querySelector('#pano .probe'));
+  await page.check('#probenAn');await page.waitForFunction(()=>S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===3);
+  // Weitergabe: Haken „Proben“ steht auf AUS (F5); nur mit Haken stecken Ergebnisse in der Datei
+  await page.click('#weitergeben');await page.waitForSelector('#wgDialog[open]');
+  assert.equal(await page.isVisible('#wgProbenZeile'),true);assert.equal(await page.isVisible('#wgNotizenZeile'),false);
+  assert.equal(await page.isChecked('#wgProben'),false);
+  await page.click('#wgDialog >> text=Abbrechen');
+  const pOhne=await page.evaluate(async()=>await (await weitergabeBauen({})).text());
+  assert.ok(!pOhne.includes('Referenzwert erreicht')&&!pOhne.includes('"proben":[{"label"'),'Proben ohne Haken in der Datei');
+  const pMit=await page.evaluate(async()=>await (await weitergabeBauen({proben:true})).text());fs.writeFileSync(path.join(out,'weitergabe-proben.html'),pMit);
+  const p5=await neueSeite();await p5.goto(basis+'/tests/out/weitergabe-proben.html');
+  await p5.waitForFunction(()=>typeof v==='object'&&v.isLoaded&&v.isLoaded()&&document.querySelectorAll('.probe').length===3,null,{timeout:30000});
+  await p5.evaluate(()=>v.lookAt(-30,0,100,false));await p5.waitForTimeout(300);
+  await p5.locator('.probe').first().click({force:true});
+  assert.match(await p5.locator('.probe.offen .blase').textContent(),/Probe P1 · PAK.*48 µg\/m²/s);
+  await shot('8d-weitergabe',p5);await p5.close();
+  assert.ok(!(await lies(page,`_Spektron/PlanKit/Probenplan ${PB}.probenplan`,PB)).text.includes('zeigen'),'PlanKit-Datei verändert');
+  schritt('Proben aus PlanKit im Bild: Lage aus Plan und Maßstab (Boden/Decke/Wand, Kamerahöhe änderbar), Farbe nach Laborergebnis (Nutzung „Wohnen“), ohne Ergebnis grau, je Raum verschieben/ausblenden/„auch hier zeigen“, Weitergabe nur mit Haken (Vorgabe aus)');
 
   // 9) Beispiel ohne Projekt
   await page.goto(url);await page.click('text=Beispiel ansehen');
