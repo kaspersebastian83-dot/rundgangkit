@@ -396,11 +396,11 @@ async function aufnahmeZeit(f){
 const zeitText=z=>{const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(z||'');return m?`${m[3]}.${m[2]}. ${m[4]}:${m[5]}`:'';};
 /** Räume stabil nach Aufnahmezeit sortieren (ohne Zeit ans Ende, sonst bleibt die Reihenfolge). */
 const nachZeit=liste=>liste.map((r,i)=>({r,i,z:r.original&&r.original.aufnahme||'9999'})).sort((a,b)=>a.z<b.z?-1:a.z>b.z?1:a.i-b.i).map(x=>x.r);
-async function zeitenNachtragen(){for(const r of S.rg.raeume){if(r.original&&r.original.aufnahme)continue;const f=originalZu(r);if(!f||!r.original)continue;const a=await aufnahmeZeit(f);r.original.aufnahme=a.zeit;r.original.zeitQuelle=a.quelle;}}
+async function zeitenNachtragen(){let n=0;for(const r of S.rg.raeume){if(r.original&&r.original.aufnahme)continue;const f=originalZu(r);if(!f||!r.original)continue;const a=await aufnahmeZeit(f);r.original.aufnahme=a.zeit;r.original.zeitQuelle=a.quelle;n++;}return n;}
 async function nachZeitSortieren(){
-  await zeitenNachtragen();
+  const nachgetragen=await zeitenNachtragen();
   const vorher=S.rg.raeume.map(r=>r.id).join();S.rg.raeume=nachZeit(S.rg.raeume);
-  if(S.rg.raeume.map(r=>r.id).join()===vorher){melde('Die Räume stehen schon in der Reihenfolge der Aufnahme.');return;}
+  if(S.rg.raeume.map(r=>r.id).join()===vorher){if(nachgetragen){speichern();seiteFuellen();}melde('Die Räume stehen schon in der Reihenfolge der Aufnahme.');return;}
   speichern();seiteFuellen();melde('Räume nach Aufnahmezeit sortiert. Der Rundgang beginnt weiter im selben Raum – „Rundgang beginnt hier“ ändert das.',7000);
 }
 async function verkleinern(file){
