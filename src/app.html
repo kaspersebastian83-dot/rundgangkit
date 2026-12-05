@@ -6,9 +6,11 @@
 <title>RundgangKit – Spektron</title>
 <!--
   RundgangKit – der 360°-Rundgang (Spektron). Eine einzige Datei, offline, ohne Server.
-  Liest die 360°-Fotos eines Projekts aus „Fotos/360“ (auch Unterordner), macht je Foto einmal eine verkleinerte Arbeitskopie
+  Liest die 360°-Fotos eines Projekts aus „Fotos/_360“ (auch Unterordner; der frühere Ordner „Fotos/360“ wird weiter gelesen), macht je Foto einmal eine verkleinerte Arbeitskopie
   (höchstens 4096 × 2048 Bildpunkte) und speichert Räume, Durchgänge und Startblicke in „_Spektron/RundgangKit/_Rundgang.json“.
-  Die Originalfotos werden nie verändert, verschoben oder gelöscht.
+  Die Originalfotos werden nie verändert oder gelöscht (verschoben nur auf Klick von „Fotos/360“ nach „Fotos/_360“).
+  Grundriss-Karte: liest den Plan aus PlanKit (nur lesend) und zeigt die Standorte der Räume samt Blickrichtung.
+  „Ansicht als Foto“: rechnet den gerade sichtbaren Ausschnitt aus dem Original als normales Foto nach „Fotos/360 Ansichten“.
   „Als Datei weitergeben“ erzeugt eine einzelne HTML-Datei mit allen Bildern, die ohne Spektron in jedem Browser läuft (auch am Handy).
   360°-Anzeige: Pannellum 2.5.6 (MIT-Lizenz, © Matthew Petroff, https://pannellum.org) – unverändert eingebettet, siehe vendor/.
   Gebaut aus src/app.html mit tools/bauen.mjs – bitte nicht index.html von Hand ändern.
@@ -102,7 +104,24 @@ main{flex:1;display:flex;min-height:0}
 #menue button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 8px;border-radius:6px;font-size:14px}
 #menue button:hover{background:#f0f6fd}
 #menue button.weg{color:var(--rot)}
-@media (max-width:760px){main{flex-direction:column}#seite{width:auto;height:38%;border-left:0;border-top:1px solid var(--line2)}#projekt{display:none}}
+/* Grundriss-Karte und Ansicht als Foto */
+#karte{position:absolute;right:12px;bottom:12px;z-index:4;width:270px;background:#fff;border:1px solid var(--line2);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.3);overflow:hidden}
+#karte.gross{width:min(560px,72%)}
+#karte .kk{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+#karte .kk b{flex:1;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#karte .kk select{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:5px;padding:1px 3px;background:#fff;max-width:110px}
+#karte .kk button{border:1px solid var(--line2);background:#fff;border-radius:5px;font-size:12px;line-height:1;padding:3px 6px;color:var(--text)}
+#karteC{display:block;width:100%;cursor:pointer}
+#karte.waehlen{outline:3px solid #e0a100}
+#karte.waehlen #karteC{cursor:crosshair}
+#karteAuf{position:absolute;right:12px;bottom:12px;z-index:4}
+#fadenkreuz{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:3;pointer-events:none}
+#fadenkreuz::before,#fadenkreuz::after{content:"";position:absolute;background:#e0a100;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+#fadenkreuz::before{left:21px;top:0;width:2px;height:44px}
+#fadenkreuz::after{top:21px;left:0;height:2px;width:44px}
+#bFoto{position:absolute;right:12px;top:12px;z-index:4;background:rgba(255,255,255,.94)}
+[hidden]{display:none!important}
+@media (max-width:760px){#karte{width:180px}main{flex-direction:column}#seite{width:auto;height:38%;border-left:0;border-top:1px solid var(--line2)}#projekt{display:none}}
 </style>
 </head>
 <body>
@@ -121,11 +140,15 @@ main{flex:1;display:flex;min-height:0}
     <div id="pano" aria-label="360°-Ansicht des Raums"></div>
     <div id="hinweis" role="status"></div>
     <div id="menue" role="menu"></div>
+    <div id="fadenkreuz" hidden></div>
+    <button class="btn" id="bFoto" type="button" hidden title="Speichert genau diesen Bildausschnitt als normales Foto in „Fotos\360 Ansichten“ – für die Bilddoku im Bericht">📷 Ansicht als Foto</button>
+    <div id="karte" hidden><div class="kk"><b id="karteTitel">Plan</b><select id="karteGeschoss" aria-label="Plan (Geschoss)"></select><button id="karteGross" type="button" title="Karte größer oder kleiner">⤢</button><button id="karteZu" type="button" title="Karte ausblenden">–</button></div><canvas id="karteC" aria-label="Grundriss mit den Standorten der Räume – Punkt anklicken, um hinzugehen"></canvas></div>
+    <button class="btn klein" id="karteAuf" type="button" hidden title="Grundriss-Karte zeigen">🗺 Plan</button>
     <div id="arbeit" role="status"><div id="arbeitText">Bitte warten …</div><div class="balken"><i id="arbeitBalken"></i></div></div>
     <div id="start"><div class="karte">
       <div class="eyebrow" id="sEyebrow"></div>
       <h2 id="sTitel">360°-Rundgang</h2>
-      <p id="sText">Öffne einen Projektordner. RundgangKit zeigt die 360°-Fotos aus dem Ordner „Fotos\360“ als Rundgang: Raum für Raum, mit Durchgängen zum Anklicken.</p>
+      <p id="sText">Öffne einen Projektordner. RundgangKit zeigt die 360°-Fotos aus dem Ordner „Fotos\_360“ als Rundgang: Raum für Raum, mit Durchgängen zum Anklicken.</p>
       <div class="knoepfe" id="sKnoepfe"></div>
     </div></div>
   </div>
@@ -142,9 +165,10 @@ main{flex:1;display:flex;min-height:0}
 </script>
 <script>
 'use strict';
-const VERSION='0.1.0';
+const VERSION='0.2.0';
 const FORMAT='spektron-rundgang',FORMAT_VERSION=1;
 const APP_ORDNER='RundgangKit',DATEI='_Rundgang.json',VORHER='_Rundgang.vorher.json';
+const ORDNER_360='_360',ORDNER_360_ALT='360',ANSICHT_ORDNER='360 Ansichten';
 const MAX_BREITE=4096;          // Arbeitskopie: höchstens 4096 × 2048 (das schaffen fast alle Grafikkarten, Handys und Remote Desktop)
 const VORSCHAU_BREITE=480;
 const JPG_QUALITAET=.86;
@@ -172,6 +196,10 @@ const S={
   modus:'ansehen',
   viewer:null,aktuell:null,
   setzen:null,         // {ziel} – wartet auf Klick ins Bild
+  plan:null,           // Plan aus PlanKit (nur gelesen): {datei,geschosse:[{key,name,pw,ph,bild,proben}]}
+  planFehler:null,
+  karte:{offen:true,gross:false,g:null,modus:null,lage:null},   // modus: 'standort' | 'richtung'
+  altPfade:new Set(),
   speichernTimer:null,gespeichertUm:null,speicherFehler:null
 };
 
@@ -219,24 +247,64 @@ async function rkOrdner(anlegen){
   const sp=await SO.spektronDir(S.dir,anlegen);if(!sp)return null;
   try{return await sp.getDirectoryHandle(APP_ORDNER,{create:!!anlegen});}catch{return null;}
 }
+async function fotosOrdner(anlegen){let f=await ordnerFinden(S.dir,'Fotos');if(!f&&anlegen)f=await S.dir.getDirectoryHandle('Fotos',{create:true});return f;}
+/** Ab 0.2.0 liegen die Originale in „Fotos/_360“: FotoKit liest Unterordner von „Fotos“, lässt aber Ordner mit „_“ vorn in Ruhe. */
 async function fotos360(anlegen){
-  let f=await ordnerFinden(S.dir,'Fotos');if(!f){if(!anlegen)return null;f=await S.dir.getDirectoryHandle('Fotos',{create:true});}
-  let d=await ordnerFinden(f,'360');if(!d&&anlegen)d=await f.getDirectoryHandle('360',{create:true});return d;
+  const f=await fotosOrdner(anlegen);if(!f)return null;
+  let d=await ordnerFinden(f,ORDNER_360);if(!d&&anlegen)d=await f.getDirectoryHandle(ORDNER_360,{create:true});return d;
 }
+/** Früherer Ort (0.1.0): „Fotos/360“ – wird weiter gelesen, „Nach Fotos\_360 verschieben“ räumt ihn auf. */
+async function fotos360Alt(){const f=await fotosOrdner(false);return f?await ordnerFinden(f,ORDNER_360_ALT):null;}
 /** Alle JPGs unter Fotos/360 (bis 3 Ebenen tief, „_“-Ordner zählen nicht). Pfad relativ zu Fotos/360 mit „/“. */
 async function originaleLesen(){
-  S.originale=new Map();S.insp=0;
-  const d=await fotos360(false);if(!d)return false;
+  S.originale=new Map();S.altPfade=new Set();S.insp=0;
+  const d=await fotos360(false),alt=await fotos360Alt();if(!d&&!alt)return false;
+  let imAlten=false;
   const lauf=async(dir,pfad,tiefe)=>{
     const liste=[];for await(const h of dir.values())liste.push(h);
     liste.sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
     for(const h of liste){
       if(h.kind==='directory'){if(tiefe<3&&!h.name.startsWith('_')&&!h.name.startsWith('.'))await lauf(h,pfad+h.name+'/',tiefe+1);continue;}
-      if(/\.jpe?g$/i.test(h.name)&&!h.name.startsWith('.'))S.originale.set(pfad+h.name,await h.getFile());
+      if(/\.jpe?g$/i.test(h.name)&&!h.name.startsWith('.')){const k=pfad+h.name;if(imAlten){if([...S.originale.keys()].some(x=>gleichName(x,k)))continue;S.altPfade.add(k);}S.originale.set(k,await h.getFile());}
       else if(/\.ins[pv]$/i.test(h.name))S.insp++;
     }
   };
-  await lauf(d,'',0);return true;
+  if(d)await lauf(d,'',0);
+  if(alt){imAlten=true;await lauf(alt,'',0);}
+  return true;
+}
+/** Byte für Byte gleich? (gleiche Größe reicht nicht – sonst ginge beim Verschieben ein anderes Foto verloren) */
+async function gleicherInhalt(a,b){
+  if(a.size!==b.size)return false;
+  const S_=4<<20;for(let o=0;o<a.size;o+=S_){const [x,y]=await Promise.all([a.slice(o,o+S_).arrayBuffer(),b.slice(o,o+S_).arrayBuffer()]);
+    const u=new Uint8Array(x),v=new Uint8Array(y);for(let i=0;i<u.length;i++)if(u[i]!==v[i])return false;}
+  return true;
+}
+/** Alles aus „Fotos/360“ nach „Fotos/_360“ verschieben: kopieren, Größe prüfen, erst dann das alte löschen. Nichts wird überschrieben. */
+async function altVerschieben(){
+  if(!S.dir||!(await schreibrecht(S.dir,true))){melde('Ohne Schreibzugriff geht das Verschieben nicht.',8000);return;}
+  const alt=await fotos360Alt();if(!alt)return;
+  const ziel=await fotos360(true),neueZeit=new Map();let n=0,probleme=[];
+  const lauf=async(von,nach,pfad)=>{
+    const liste=[];for await(const h of von.values())liste.push(h);
+    for(const h of liste){
+      if(h.kind==='directory'){await lauf(await von.getDirectoryHandle(h.name),await nach.getDirectoryHandle(h.name,{create:true}),pfad+h.name+'/');try{await von.removeEntry(h.name);}catch{}continue;}
+      arbeit(`Wird verschoben: ${pfad+h.name}`,0);
+      const f=await h.getFile();let da=await dateiFinden(nach,h.name);
+      if(da&&!(await gleicherInhalt(await da.getFile(),f))){probleme.push(pfad+h.name);continue;}   // gleicher Name, anderer Inhalt: beide liegen lassen
+      if(!da){da=await nach.getFileHandle(h.name,{create:true});const w=await da.createWritable();try{await w.write(f);await w.close();}catch(e){try{await w.abort();}catch{}probleme.push(pfad+h.name);continue;}}
+      const neu=await da.getFile();if(neu.size!==f.size){probleme.push(pfad+h.name);continue;}
+      await von.removeEntry(h.name);neueZeit.set(pfad+h.name,neu.lastModified);n++;
+    }
+  };
+  try{await lauf(alt,ziel,'');}catch(e){probleme.push(String(e&&e.message||e));}
+  // Die Arbeitskopien passen weiter: nur das Änderungsdatum des Originals nachtragen, damit nichts neu verkleinert wird
+  for(const r of S.rg?S.rg.raeume:[]){for(const [p,t] of neueZeit)if(gleichName(p,r.datei)&&r.original)r.original.geaendert=t;}
+  try{const f=await fotosOrdner(false);let leer=true;for await(const _ of alt.values()){leer=false;break;}if(leer&&f)await f.removeEntry(alt.name);}catch{}
+  arbeit(null);
+  if(S.rg&&n)await speichernJetzt();
+  await neuEinlesen();
+  melde(`${n} Datei${n===1?'':'en'} nach „Fotos\\_360“ verschoben.`+(probleme.length?` Nicht verschoben (bitte von Hand prüfen): ${probleme.join(', ')}`:''),probleme.length?12000:6000);
 }
 async function rundgangLesen(){
   const rk=await rkOrdner(false);const fh=rk&&await dateiFinden(rk,DATEI);
@@ -305,6 +373,7 @@ async function bilderLaden(){
 function allesLeeren(){
   for(const m of [S.urls,S.vorschau]){for(const u of m.values())URL.revokeObjectURL(u);m.clear();}
   viewerZu();S.rg=null;S.dir=null;S.demo=false;S.probleme=[];S.fehlen=new Set();S.originale=new Map();S.setzen=null;S.aktuell=null;S.gespeichertUm=null;S.speicherFehler=null;
+  S.plan=null;S.planFehler=null;S.altPfade=new Set();Object.assign(S.karte,{g:null,modus:null,lage:null});setzenAnzeigen();
 }
 async function projektOeffnen(dir){
   allesLeeren();
@@ -323,6 +392,8 @@ async function projektOeffnen(dir){
     const {neu,geaendert:neuDa}=abgleichen();
     if(neu.length){await kopienMachen(neu);await bilderLaden();}
     if(neu.length||neuDa)await speichernJetzt();
+    arbeit('Plan aus PlanKit wird gelesen …',.9);
+    await planLesen();
     arbeit(null);
     projektInUrl(dir.name);
     if(!hatOrdner||!S.rg.raeume.length){leerZeigen(hatOrdner);return true;}
@@ -337,23 +408,24 @@ async function projektOeffnen(dir){
 function leerZeigen(hatOrdner){
   seiteFuellen();
   startZeigen({eyebrow:'Projekt',titel:S.name,
-    text:(hatOrdner?'Im Ordner „Fotos\\360“ liegen noch keine 360°-Fotos.':'In diesem Projekt gibt es noch keinen Ordner „Fotos\\360“.')+
-      '\n\nSo geht es: In Insta360 Studio die Aufnahmen als 360°-JPG exportieren (das flache Panorama-Format, nicht .insp) und mit „360°-Fotos hinzufügen …“ übernehmen – oder selbst in den Ordner „Fotos\\360“ legen und auf „Neu einlesen“ klicken.'+
+    text:(hatOrdner?'Im Ordner „Fotos\\_360“ liegen noch keine 360°-Fotos.':'In diesem Projekt gibt es noch keinen Ordner „Fotos\\_360“.')+
+      '\n\nSo geht es: In Insta360 Studio die Aufnahmen als 360°-JPG exportieren (das flache Panorama-Format, nicht .insp) und mit „360°-Fotos hinzufügen …“ übernehmen – oder selbst in den Ordner „Fotos\\_360“ legen und auf „Neu einlesen“ klicken.'+
       (S.insp?`\n\nIm Ordner liegen ${S.insp} Datei${S.insp===1?'':'en'} im Kameraformat (.insp/.insv) – die kann der Browser nicht lesen, bitte zuerst als JPG exportieren.`:''),
     knoepfe:[{text:'360°-Fotos hinzufügen …',primary:true,aktion:()=>$('fotoWahl').click()},{text:'Neu einlesen',aktion:()=>neuEinlesen()},K.ordner]});
 }
 async function neuEinlesen(){if(S.dir){const d=S.dir;await projektOeffnen(d);}}
 
-/** Gewählte Fotos nach „Fotos/360“ kopieren (nie überschreiben), dann neu einlesen. */
+/** Gewählte Fotos nach „Fotos/_360“ kopieren (nie überschreiben), dann neu einlesen. */
 async function fotosHinzufuegen(files){
   if(!S.dir||S.demo){melde('Bitte zuerst einen Projektordner öffnen.');return;}
   if(!(await schreibrecht(S.dir,true))){melde('Ohne Schreibzugriff kann RundgangKit keine Fotos in den Projektordner kopieren.',8000);return;}
-  const ziel=await fotos360(true),nichtJpg=[];let n=0,gleich=0,i=0;
+  const ziel=await fotos360(true),alt=await fotos360Alt(),nichtJpg=[];let n=0,gleich=0,i=0;
   for(const f of files){
-    i++;arbeit(`Foto ${i} von ${files.length} wird in „Fotos\\360“ kopiert …`,(i-1)/files.length);
+    i++;arbeit(`Foto ${i} von ${files.length} wird in „Fotos\\_360“ kopiert …`,(i-1)/files.length);
     if(!/\.jpe?g$/i.test(f.name)){nichtJpg.push(`„${f.name}“ ist kein JPG und wurde nicht übernommen.`);continue;}
     let name=f.name,k=1;
-    for(;;){const da=await dateiFinden(ziel,name);if(!da)break;const df=await da.getFile();if(df.size===f.size){name=null;break;}k++;name=f.name.replace(/(\.[^.]+)$/,` (${k})$1`);}
+    // Namen auch im früheren Ordner „Fotos/360“ freihalten – sonst verdeckte das neue Foto dort ein anderes mit gleichem Namen
+    for(;;){const da=await dateiFinden(ziel,name)||(alt&&await dateiFinden(alt,name));if(!da)break;if(await gleicherInhalt(await da.getFile(),f)){name=null;break;}k++;name=f.name.replace(/(\.[^.]+)$/,` (${k})$1`);}
     if(!name){gleich++;continue;}
     const w=await (await ziel.getFileHandle(name,{create:true})).createWritable();
     try{await w.write(f);await w.close();}catch(e){try{await w.abort();}catch{}arbeit(null);melde('Kopieren fehlgeschlagen: '+(e.message||e),9000);return;}
@@ -399,7 +471,7 @@ function standZeigen(text){
 function geaendert(){speichern();viewerNeu();seiteFuellen();}
 
 /* ---------- 360°-Ansicht ---------- */
-function viewerZu(){if(S.viewer){try{S.viewer.destroy();}catch{}S.viewer=null;}$('pano').innerHTML='';}
+function viewerZu(){if(S.viewer){try{S.viewer.destroy();}catch{}S.viewer=null;}$('pano').innerHTML='';$('karte').hidden=true;$('karteAuf').hidden=true;$('bFoto').hidden=true;}
 function durchgangHotspot(r,d){
   const z=raum(d.ziel);
   return{id:d.id,pitch:zahl(d.pitch),yaw:zahl(d.yaw),cssClass:'durchgang',
@@ -422,8 +494,9 @@ function viewerNeu(blick){
   if(blick)Object.assign(scenes[aktuell],{yaw:blick.yaw,pitch:blick.pitch,hfov:blick.hfov});
   S.aktuell=aktuell;
   S.viewer=pannellum.viewer('pano',{default:{firstScene:aktuell,sceneFadeDuration:blick?0:500,autoLoad:true,compass:false,showFullscreenCtrl:true,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',loadButtonLabel:'Laden',bylineLabel:'',genericWebGLError:'Dieser Browser kann keine 360°-Bilder zeigen (WebGL fehlt).',textureSizeError:'Das Bild ist für diese Grafikkarte zu groß (höchstens %s Bildpunkte breit).',iOS8WebGLError:'Bitte ein neueres Gerät benutzen.',unknownError:'Unbekannter Fehler – Bild bitte neu einlesen.',noPanoramaError:'Kein Bild angegeben.',fileAccessError:'Bild nicht lesbar.',malformedURLError:'Bildadresse ungültig.',twoTouchActivate:'Mit zwei Fingern bewegen',twyTouchActivate:'Mit zwei Fingern bewegen',ctrlZoomActivate:'Strg + Mausrad zum Zoomen',cmdZoomActivate:'⌘ + Mausrad zum Zoomen'}},scenes});
-  S.viewer.on('scenechange',id=>{S.aktuell=id;S.setzen=null;setzenAnzeigen();menueZu();seiteFuellen();});
+  S.viewer.on('scenechange',id=>{S.aktuell=id;S.setzen=null;S.karte.modus=null;karteFolgen();setzenAnzeigen();menueZu();seiteFuellen();});
   S.viewer.on('error',t=>melde('Anzeige: '+t,8000));
+  $('bFoto').hidden=false;karteFolgen();karteZeigen();
 }
 function zuRaum(id){if(!S.viewer||!raum(id))return;if(S.viewer.getScene()===id){const b=raum(id).blick||{};S.viewer.lookAt(zahl(b.pitch),zahl(b.yaw),zahl(b.hfov,100)||100,600);return;}S.viewer.loadScene(id);}
 
@@ -436,13 +509,19 @@ $('pano').addEventListener('pointerup',e=>{
   if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.pnlm-controls-container')))return;
   const [pitch,yaw]=S.viewer.mouseEventToCoords(e);durchgangAnlegen(S.setzen.ziel,pitch,yaw);
 },true);
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.setzen){S.setzen=null;setzenAnzeigen();}menueZu();}});
-function setzenStarten(ziel){if(!ziel)return;S.setzen={ziel};setzenAnzeigen();}
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.setzen||S.karte.modus){S.setzen=null;S.karte.modus=null;setzenAnzeigen();karteZeigen();}menueZu();}});
+function setzenStarten(ziel){if(!ziel)return;S.karte.modus=null;S.setzen={ziel};setzenAnzeigen();karteZeigen();}
 function setzenAnzeigen(){
-  const h=$('hinweis');$('bild').classList.toggle('setzen',!!S.setzen);
-  if(!S.setzen){h.classList.remove('auf');return;}
-  h.textContent='';h.append(`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“ (Esc bricht ab)`);
-  const b=document.createElement('button');b.textContent='Abbrechen';b.onclick=()=>{S.setzen=null;setzenAnzeigen();};h.append(b);h.classList.add('auf');
+  const h=$('hinweis'),km=S.karte.modus;$('bild').classList.toggle('setzen',!!S.setzen);
+  $('fadenkreuz').hidden=km!=='richtung';$('karte').classList.toggle('waehlen',!!km);
+  if(!S.setzen&&!km){h.classList.remove('auf');return;}
+  h.textContent='';
+  const knopf=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;h.append(b);};
+  const r=raum(S.aktuell);
+  if(S.setzen){h.append(`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“ (Esc bricht ab)`);knopf('Abbrechen',()=>{S.setzen=null;setzenAnzeigen();});}
+  else if(km==='standort'){h.append(`Klick im Plan (unten rechts) auf die Stelle, an der du „${r?r.titel:''}“ fotografiert hast (Esc bricht ab)`);knopf('Abbrechen',kartenModusEnde);}
+  else{h.append('Blickrichtung: Dreh das Bild, bis das gelbe Kreuz in der Mitte auf etwas zeigt, das du im Plan wiederfindest – z. B. eine Tür oder ein Fenster. Dann klick im Plan genau auf diese Stelle.');knopf('Überspringen',kartenModusEnde);}
+  h.classList.add('auf');
 }
 function durchgangAnlegen(ziel,pitch,yaw){
   const r=raum(S.aktuell);if(!r)return;
@@ -465,6 +544,212 @@ function durchgangKlick(r,d,ev){
 function menueZu(){$('menue').classList.remove('auf');}
 $('bild').addEventListener('pointerdown',e=>{if(!e.target.closest('#menue')&&!e.target.closest('.durchgang'))menueZu();});
 
+/* ---------- Grundriss-Karte (Plan aus PlanKit – nur gelesen, nie geschrieben) ----------
+   Der Plan wird wie in GlasKit gelesen: Ort nach spektron-ordner.js, Hauptdatei „Probenplan <Ordnername>.probenplan“, sonst die neueste.
+   Je Raum steht in _Rundgang.json r.plan={g:Plan-Schlüssel,x,y (Planeinheiten),pw,ph (Plangröße beim Setzen),nord?}.
+   nord = Winkel im Plan (Grad, im Uhrzeigersinn ab „rechts“), in den die Bildmitte bei yaw 0 zeigt → Blickrichtung = nord + yaw. */
+const PLANKIT_URL='../Probenplan/';   // wie in der Projektzentrale
+function mul(a,b){return [a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];}
+/** Wie GlasKit/PlanKit: Drehung und Zuschnitt aus plan.preparation. */
+function planMatrix(plan){
+  const p=plan.preparation||{sourceWidth:plan.width,sourceHeight:plan.height,rotation:0,crop:{x:0,y:0,width:plan.width,height:plan.height}};
+  const a=p.angle||0;let s={width:p.sourceWidth,height:p.sourceHeight},fine=[1,0,0,1,0,0];
+  if(a){const r=a*Math.PI/180,c=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r));s={width:p.sourceWidth*c+p.sourceHeight*sn,height:p.sourceWidth*sn+p.sourceHeight*c};
+    const cos=Math.cos(r),sin=Math.sin(r);fine=mul([1,0,0,1,s.width/2,s.height/2],mul([cos,sin,-sin,cos,0,0],[1,0,0,1,-p.sourceWidth/2,-p.sourceHeight/2]));}
+  const w=s.width,h=s.height,turns={0:[1,0,0,1,0,0],90:[0,1,-1,0,h,0],180:[-1,0,0,-1,w,h],270:[0,-1,1,0,0,w]};
+  const m=mul(turns[p.rotation]||turns[0],fine);m[4]-=(p.crop&&p.crop.x)||0;m[5]-=(p.crop&&p.crop.y)||0;
+  return {m,sw:p.sourceWidth,sh:p.sourceHeight};
+}
+function bildLaden(src){return new Promise((ok,nein)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>nein(Error('Der Plan lässt sich nicht als Bild lesen.'));i.src=src;});}
+async function papierBauen(plan){
+  const img=await bildLaden(plan.data),k=1500/Math.max(plan.width,plan.height);
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(plan.width*k));c.height=Math.max(1,Math.round(plan.height*k));
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  const {m,sw,sh}=planMatrix(plan);g.setTransform(k*m[0],k*m[1],k*m[2],k*m[3],k*m[4],k*m[5]);g.drawImage(img,0,0,sw,sh);g.setTransform(1,0,0,1,0,0);
+  return c;
+}
+async function planLesen(){
+  S.plan=null;S.planFehler=null;
+  if(!SO||!S.dir)return;
+  let f=null;
+  try{
+    const o=await SO.ort(S.dir,'plankit');if(!o||!o.dir)return;
+    const k={nr:S.nr},funde=[];
+    for await(const h of o.dir.values())if(h.kind==='file'&&SO.planHaupt(h.name,'file',k))funde.push({h,f:await h.getFile()});
+    if(!funde.length)return;
+    funde.sort((a,b)=>b.f.lastModified-a.f.lastModified);
+    f=(funde.find(x=>x.h.name.normalize('NFC')===`Probenplan ${S.dir.name}.probenplan`.normalize('NFC'))||funde[0]).f;
+    const p=JSON.parse(await f.text());
+    if(!p||p.format!=='probenplan'||!p.plan)throw Error('Das ist keine PlanKit-Datei.');
+    const liste=[];
+    if(Array.isArray(p.sheets)&&p.sheets.length){const akt=p.active??0;
+      p.sheets.forEach((sh,i)=>liste.push({key:sh&&sh.id!=null?String(sh.id):'i'+i,name:sh&&sh.name||`Plan ${i+1}`,...(i===akt?{plan:p.plan,markers:p.markers}:{plan:sh&&sh.plan,markers:sh&&sh.markers})}));}
+    else liste.push({key:'p',name:'Plan',plan:p.plan,markers:p.markers});
+    const gs=[];
+    for(const x of liste){const pl=x.plan;
+      if(!pl||typeof pl.data!=='string'||!/^data:image\//i.test(pl.data)||!(pl.width>0)||!(pl.height>0))continue;
+      let bild;try{bild=await papierBauen(pl);}catch{continue;}
+      gs.push({key:x.key,name:x.name,pw:pl.width,ph:pl.height,bild,
+        proben:(Array.isArray(x.markers)?x.markers:[]).filter(m=>m&&m.kind!=='fire'&&Number.isFinite(m.x)&&Number.isFinite(m.y)).map(m=>({x:m.x,y:m.y}))});}
+    if(gs.length)S.plan={datei:f.name,geschosse:gs};
+    else S.planFehler=`Im Plan „${f.name}“ ist kein Planbild.`;
+  }catch(e){S.planFehler=(f?`Der Plan „${f.name}“ lässt sich nicht lesen: `:'Der Plan lässt sich nicht lesen: ')+(e&&e.message||e);}
+}
+/** Plan zu einem gespeicherten Schlüssel. „p“ (Plan ohne Blätter) passt auch auf das erste Blatt, wenn in PlanKit später Blätter dazukamen. */
+const geschoss=key=>S.plan&&(S.plan.geschosse.find(g=>g.key===key)||(key==='p'?S.plan.geschosse[0]:null))||null;
+function planStimmt(r){const g=r.plan&&geschoss(r.plan.g);return !!g&&Math.abs(g.pw-r.plan.pw)<1&&Math.abs(g.ph-r.plan.ph)<1;}
+/** Räume mit Standort auf diesem Plan – hat sich die Plangröße in PlanKit geändert, wird mitskaliert (und gelb gemeldet). */
+function kartePunkte(g){return sichtbar().filter(r=>r.plan&&geschoss(r.plan.g)===g).map(r=>({id:r.id,x:r.plan.x*g.pw/(r.plan.pw||g.pw),y:r.plan.y*g.ph/(r.plan.ph||g.ph),nord:r.plan.nord}));}
+const karteGeschoss=()=>S.plan?geschoss(S.karte.g)||S.plan.geschosse[0]:null;
+/** Die Karte zeigt den Plan des Raums, in dem man gerade steht. */
+function karteFolgen(){const r=raum(S.aktuell),g=r&&r.plan&&geschoss(r.plan.g);if(g)S.karte.g=g.key;}
+/** Zeichnet Plan, Proben (grau), Räume (blau, aktueller Raum größer) und den Sichtkegel. Ohne Bezug nach außen –
+    dieselbe Funktion steckt auch in der weitergegebenen Datei. Gibt Maßstab und Versatz zurück (für Klicks). */
+function zeichneKarte(ctx,W,H,bild,pw,ph,proben,punkte,akt,sicht){
+  var pad=6,s=Math.min((W-2*pad)/pw,(H-2*pad)/ph),ox=(W-pw*s)/2,oy=(H-ph*s)/2,i,p;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  if(bild)ctx.drawImage(bild,ox,oy,pw*s,ph*s);
+  ctx.fillStyle='rgba(255,255,255,.3)';ctx.fillRect(ox,oy,pw*s,ph*s);
+  ctx.fillStyle='#8e9aa6';
+  for(i=0;i<proben.length;i++){p=proben[i];ctx.beginPath();ctx.arc(ox+p.x*s,oy+p.y*s,2.2,0,7);ctx.fill();}
+  if(sicht){var cx=ox+sicht.x*s,cy=oy+sicht.y*s,R=Math.max(36,Math.min(W,H)*.3),a=sicht.winkel*Math.PI/180,h=Math.min(170,sicht.hfov)*Math.PI/360;
+    var gr=ctx.createRadialGradient(cx,cy,0,cx,cy,R);gr.addColorStop(0,'rgba(63,124,192,.6)');gr.addColorStop(1,'rgba(63,124,192,0)');
+    ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,R,a-h,a+h);ctx.closePath();ctx.fill();}
+  for(var runde=0;runde<2;runde++)for(i=0;i<punkte.length;i++){p=punkte[i];var hier=p.id===akt;if(hier!==(runde===1))continue;
+    ctx.beginPath();ctx.arc(ox+p.x*s,oy+p.y*s,hier?7:5,0,7);ctx.fillStyle=hier?'#3f7cc0':'#fff';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=hier?'#fff':'#3f7cc0';ctx.stroke();
+    if(hier){ctx.beginPath();ctx.arc(ox+p.x*s,oy+p.y*s,8.5,0,7);ctx.lineWidth=1;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.stroke();}}
+  return {s:s,ox:ox,oy:oy};
+}
+function karteZeigen(){
+  const k=$('karte'),auf=$('karteAuf');
+  const da=!!S.plan&&!!S.viewer&&(S.modus==='bearbeiten'||sichtbar().some(r=>r.plan&&geschoss(r.plan.g)));
+  const offen=da&&(S.karte.offen||!!S.karte.modus);
+  k.hidden=!offen;auf.hidden=!da||offen;
+  if(!offen){S.karte.lage=null;return;}
+  k.classList.toggle('gross',S.karte.gross);
+  const g=karteGeschoss(),sel=$('karteGeschoss'),viele=S.plan.geschosse.length>1;
+  sel.hidden=!viele;
+  const schluessel=S.plan.geschosse.map(x=>x.key+'\t'+x.name).join('\n');
+  if(viele&&sel.dataset.k!==schluessel){sel.dataset.k=schluessel;sel.textContent='';for(const x of S.plan.geschosse)sel.append(el('option',{value:x.key,text:x.name}));}
+  if(viele)sel.value=g.key;
+  $('karteTitel').textContent=viele||g.name==='Plan'?'Plan':'Plan · '+g.name;
+  const c=$('karteC'),W=c.clientWidth||k.clientWidth||270,H=Math.round(W*Math.max(.45,Math.min(1.1,g.ph/g.pw))),dpr=window.devicePixelRatio||1;
+  c.style.height=H+'px';
+  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);}
+  karteMalen();
+}
+function karteMalen(){
+  const c=$('karteC');if($('karte').hidden||!c.width)return;
+  const g=karteGeschoss();if(!g)return;
+  const W=c.clientWidth||270,H=parseFloat(c.style.height)||c.height,ctx=c.getContext('2d');ctx.setTransform(c.width/W,0,0,c.height/H,0,0);
+  const punkte=kartePunkte(g),hier=punkte.find(p=>p.id===S.aktuell)||null;
+  const sicht=hier&&S.viewer&&S.karte.modus!=='richtung'&&Number.isFinite(hier.nord)?{x:hier.x,y:hier.y,winkel:hier.nord+S.viewer.getYaw(),hfov:S.viewer.getHfov()}:null;
+  S.karte.lage=zeichneKarte(ctx,W,H,g.bild,g.pw,g.ph,g.proben,punkte,hier?hier.id:null,sicht);
+}
+let karteLetzt='';
+(function schleife(){requestAnimationFrame(schleife);
+  if(!S.viewer||$('karte').hidden)return;
+  let k;try{k=S.aktuell+'|'+S.viewer.getYaw().toFixed(1)+'|'+S.viewer.getHfov().toFixed(1);}catch{return;}
+  if(k!==karteLetzt){karteLetzt=k;karteMalen();}})();
+addEventListener('resize',()=>{if(!$('karte').hidden)karteZeigen();});
+function kartenModus(m){
+  const r=raum(S.aktuell);if(!r||!S.plan)return;
+  S.setzen=null;S.karte.modus=m;S.karte.offen=true;
+  if(r.plan&&geschoss(r.plan.g))S.karte.g=geschoss(r.plan.g).key;
+  menueZu();setzenAnzeigen();karteZeigen();
+}
+function kartenModusEnde(){S.karte.modus=null;setzenAnzeigen();karteZeigen();seiteFuellen();}
+$('karteGeschoss').onchange=e=>{S.karte.g=e.target.value;karteZeigen();};
+$('karteGross').onclick=()=>{S.karte.gross=!S.karte.gross;karteZeigen();};
+$('karteZu').onclick=()=>{S.karte.offen=false;S.karte.modus=null;setzenAnzeigen();karteZeigen();};
+$('karteAuf').onclick=()=>{S.karte.offen=true;karteZeigen();};
+$('karteC').addEventListener('click',e=>{
+  const g=karteGeschoss(),L=S.karte.lage;if(!g||!L)return;
+  const b=e.currentTarget.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top,px=(mx-L.ox)/L.s,py=(my-L.oy)/L.s;
+  const r=raum(S.aktuell);
+  if(S.karte.modus==='standort'&&r){
+    if(px<0||py<0||px>g.pw||py>g.ph){melde('Bitte in den Plan klicken.');return;}
+    const nord=r.plan&&geschoss(r.plan.g)===g&&Number.isFinite(r.plan.nord)?r.plan.nord:null;   // gleicher Plan: Ausrichtung bleibt gültig
+    r.plan={g:g.key,x:r2(px),y:r2(py),pw:g.pw,ph:g.ph};if(nord!=null)r.plan.nord=nord;
+    S.karte.g=g.key;speichern();
+    S.karte.modus=nord==null?'richtung':null;     // gleich weiter mit der Blickrichtung (darf man überspringen)
+    setzenAnzeigen();karteZeigen();seiteFuellen();
+    melde(`Standort von „${r.titel}“ gesetzt.`+(nord==null?' Jetzt noch die Blickrichtung – oder „Überspringen“.':''),6000);
+    return;}
+  if(S.karte.modus==='richtung'&&r&&r.plan&&S.viewer){
+    const hier=kartePunkte(g).find(p=>p.id===r.id);
+    if(!hier){melde('Dieser Raum liegt auf einem anderen Plan – oben in der Karte den richtigen wählen.');return;}
+    const dx=px-hier.x,dy=py-hier.y;if(Math.hypot(dx,dy)*L.s<10){melde('Bitte etwas weiter weg vom Standort klicken – auf die Stelle, auf die das Kreuz zeigt.');return;}
+    let nord=Math.atan2(dy,dx)*180/Math.PI-S.viewer.getYaw();nord=((nord%360)+540)%360-180;
+    r.plan.nord=r2(nord);S.karte.modus=null;speichern();setzenAnzeigen();karteZeigen();seiteFuellen();
+    melde(`Blickrichtung für „${r.titel}“ ausgerichtet. Der helle Kegel in der Karte zeigt jetzt, wohin du schaust.`,6000);
+    return;}
+  if(S.karte.modus)return;
+  let best=null,bd=16;for(const p of kartePunkte(g)){const d=Math.hypot(L.ox+p.x*L.s-mx,L.oy+p.y*L.s-my);if(d<bd){bd=d;best=p;}}
+  if(best)zuRaum(best.id);
+});
+$('karteC').addEventListener('mousemove',e=>{
+  const g=karteGeschoss(),L=S.karte.lage,c=e.currentTarget;if(!g||!L||S.karte.modus){c.title='';return;}
+  const b=c.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top;
+  const p=kartePunkte(g).find(p=>Math.hypot(L.ox+p.x*L.s-mx,L.oy+p.y*L.s-my)<16);c.title=p?raum(p.id).titel:'';c.style.cursor=p?'pointer':'default';
+});
+
+/* ---------- Ansicht als Foto (für die Bilddoku im Bericht) ----------
+   Rechnet den gerade sichtbaren Ausschnitt (yaw, pitch, Bildwinkel) aus dem ORIGINAL als normales Foto 1600 × 1200 (4 : 3) – ohne Schrift im Bild.
+   Gespeichert wird in „Fotos/360 Ansichten“: diesen Unterordner zeigt FotoKit wie jeden anderen; beschrieben und ausgewählt wird dort. */
+const FOTO_B=1600,FOTO_H=1200;
+const dateiTeil=t=>String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'').slice(0,60)||'Raum';
+async function ansichtRechnen(quelle,breite,yaw,pitch,hfov,W,H){
+  // Nur so viele Bildpunkte dekodieren, wie der Ausschnitt braucht (72-MP-Originale nicht voll in den Speicher)
+  const ziel=Math.min(8192,Math.max(4096,Math.ceil(W*360/hfov)));
+  let bmp=breite>ziel?await createImageBitmap(quelle,{resizeWidth:ziel,resizeHeight:Math.round(ziel/2),resizeQuality:'high'}):await createImageBitmap(quelle);
+  if(bmp.width>ziel*1.05){const k=await createImageBitmap(bmp,{resizeWidth:ziel,resizeHeight:Math.round(ziel*bmp.height/bmp.width),resizeQuality:'high'});bmp.close();bmp=k;}
+  const sw=bmp.width,sh=bmp.height,c=document.createElement('canvas');c.width=sw;c.height=sh;
+  const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(bmp,0,0);if(bmp.close)bmp.close();
+  const src=cx.getImageData(0,0,sw,sh).data;c.width=c.height=1;
+  const oc=document.createElement('canvas');oc.width=W;oc.height=H;const octx=oc.getContext('2d'),out=octx.createImageData(W,H),o=out.data;
+  const t=Math.tan(hfov*Math.PI/360),Y=yaw*Math.PI/180,P=pitch*Math.PI/180,cp=Math.cos(P),sp=Math.sin(P),cy=Math.cos(Y),sy=Math.sin(Y),PI2=2*Math.PI;
+  for(let j=0;j<H;j++){
+    const y=(1-2*(j+.5)/H)*t*H/W,y1=y*cp+sp,z1=-y*sp+cp;
+    for(let i=0;i<W;i++){
+      const x=(2*(i+.5)/W-1)*t,x2=x*cy+z1*sy,z2=-x*sy+z1*cy;
+      const lon=Math.atan2(x2,z2),lat=Math.atan2(y1,Math.hypot(x2,z2));
+      let u=(lon/PI2+.5)*sw-.5,v=(.5-lat/Math.PI)*sh-.5;
+      if(v<0)v=0;else if(v>sh-1)v=sh-1;
+      const u0=Math.floor(u),v0=Math.floor(v),fu=u-u0,fv=v-v0,ua=((u0%sw)+sw)%sw,ub=(ua+1)%sw,vb=Math.min(v0+1,sh-1);
+      const a=(v0*sw+ua)*4,b=(v0*sw+ub)*4,c2=(vb*sw+ua)*4,d=(vb*sw+ub)*4,q=(j*W+i)*4;
+      for(let k=0;k<3;k++)o[q+k]=(src[a+k]*(1-fu)+src[b+k]*fu)*(1-fv)+(src[c2+k]*(1-fu)+src[d+k]*fu)*fv;
+      o[q+3]=255;
+    }
+  }
+  octx.putImageData(out,0,0);
+  return await new Promise((ok,nein)=>oc.toBlob(b=>b?ok(b):nein(Error('JPG ließ sich nicht erzeugen.')),'image/jpeg',.9));
+}
+async function ansichtFoto(){
+  const r=raum(S.aktuell);if(!S.viewer||!r)return;
+  const yaw=S.viewer.getYaw(),pitch=S.viewer.getPitch(),hfov=S.viewer.getHfov();
+  arbeit('Ansicht wird aus dem Originalfoto gerechnet …',.3);
+  try{
+    let quelle=originalZu(r),breite=r.original&&r.original.breite||0,ausKopie=false;
+    if(!quelle&&S.urls.has(r.id)){quelle=await (await fetch(S.urls.get(r.id))).blob();breite=0;ausKopie=!S.demo;}
+    if(!quelle)throw Error('Das Foto dieses Raums fehlt.');
+    const blob=await ansichtRechnen(quelle,breite,yaw,pitch,hfov,FOTO_B,FOTO_H);
+    const basis=dateiTeil(r.titel);
+    if(S.demo||!S.dir){
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=basis+' - Ansicht 1.jpg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      melde('Beispiel: Die Ansicht wurde heruntergeladen. In einem Projekt landet sie in „Fotos\\360 Ansichten“.',8000);return;}
+    if(!(await schreibrecht(S.dir,true)))throw Error('Ohne Schreibzugriff kann RundgangKit nicht in den Projektordner speichern.');
+    const ad=await (await fotosOrdner(true)).getDirectoryHandle(ANSICHT_ORDNER,{create:true});
+    let n=1;while(await dateiFinden(ad,`${basis} - Ansicht ${n}.jpg`))n++;
+    const datei=`${basis} - Ansicht ${n}.jpg`;await schreibe(ad,datei,blob);
+    S.letzteAnsicht=datei;
+    melde(`Als Foto gespeichert: „Fotos\\${ANSICHT_ORDNER}\\${datei}“. In FotoKit erscheint es wie jedes andere Foto – dort beschreiben und für die Bilddoku auswählen.`+(ausKopie?' Das Original fehlt, darum aus der verkleinerten Kopie gerechnet (etwas weniger scharf).':''),11000);
+  }catch(e){melde('Ansicht als Foto ging nicht: '+(e&&e.message||e),9000);}
+  finally{arbeit(null);}
+}
+$('bFoto').onclick=()=>ansichtFoto();
+window.ansichtRechnen=ansichtRechnen;   // für die Prüfung
+
 /* ---------- Seitenfeld ---------- */
 function el(tag,attr={},...kinder){const e=document.createElement(tag);for(const [k,v] of Object.entries(attr)){if(k==='onclick'||k==='onchange'||k==='oninput')e[k]=v;else if(k==='text')e.textContent=v;else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v);}e.append(...kinder.filter(x=>x!=null));return e;}
 function seiteFuellen(){
@@ -474,19 +759,37 @@ function seiteFuellen(){
   // gelbe Zeilen
   const gelb=[...S.probleme];
   const kein=S.rg.raeume.filter(x=>x.kein360);if(kein.length)gelb.push(`${kein.length===1?'Ein Foto ist':kein.length+' Fotos sind'} kein 360°-Foto (Seitenverhältnis nicht 2 : 1): ${kein.map(x=>'„'+x.datei+'“').join(', ')}. Bitte in Insta360 Studio als 360°-JPG exportieren.`);
-  const fehlt=S.rg.raeume.filter(x=>S.fehlen.has(x.id)&&!x.aus);if(fehlt.length)gelb.push(`Original nicht mehr in „Fotos\\360“: ${fehlt.map(x=>'„'+x.datei+'“').join(', ')}. Der Raum bleibt mit seiner Arbeitskopie im Rundgang – ausblenden geht unter „Bearbeiten“.`);
-  if(S.insp)gelb.push(`${S.insp} Datei${S.insp===1?'':'en'} im Kameraformat (.insp/.insv) in „Fotos\\360“ – die kann RundgangKit nicht lesen. Bitte in Insta360 Studio als JPG exportieren.`);
+  const fehlt=S.rg.raeume.filter(x=>S.fehlen.has(x.id)&&!x.aus);if(fehlt.length)gelb.push(`Original nicht mehr in „Fotos\\_360“: ${fehlt.map(x=>'„'+x.datei+'“').join(', ')}. Der Raum bleibt mit seiner Arbeitskopie im Rundgang – ausblenden geht unter „Bearbeiten“.`);
+  if(S.insp)gelb.push(`${S.insp} Datei${S.insp===1?'':'en'} im Kameraformat (.insp/.insv) in „Fotos\\_360“ – die kann RundgangKit nicht lesen. Bitte in Insta360 Studio als JPG exportieren.`);
+  if(S.plan){const alt=S.rg.raeume.filter(x=>x.plan&&!x.aus&&!x.kein360&&!planStimmt(x));
+    if(alt.length)gelb.push(`Der Plan in PlanKit hat sich geändert. Bitte die Standorte prüfen (Bearbeiten → „Standort neu setzen“): ${alt.map(x=>'„'+x.titel+'“').join(', ')}.`);}
   for(const t of gelb)s.append(el('div',{class:'gelb',text:t}));
+  if(S.altPfade&&S.altPfade.size&&!S.demo)s.append(el('div',{class:'gelb',id:'altHinweis'},
+    `${S.altPfade.size} Foto${S.altPfade.size===1?' liegt':'s liegen'} noch im früheren Ordner „Fotos\\360“. Dort zeigt FotoKit sie als normale Fotos (und sie kämen in die Bilddoku). Bitte nach „Fotos\\_360“ verschieben – der Rundgang bleibt, wie er ist.`,
+    el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bVerschieben',onclick:()=>altVerschieben()},'Nach „Fotos\\_360“ verschieben'))));
   if(!WEBGL)s.append(el('div',{class:'gelb',text:'Dieser Browser oder PC kann keine 360°-Bilder zeigen (WebGL fehlt). Bitte Edge oder Chrome mit eingeschalteter Hardwarebeschleunigung benutzen.'}));
   if(bearb&&r){
     s.append(el('h3',{text:'Dieser Raum'}));
     const inp=el('input',{type:'text',value:r.titel,'aria-label':'Name des Raums',id:'raumName'});
     inp.onchange=()=>{const t=inp.value.trim();if(!t){inp.value=r.titel;return;}r.titel=t.slice(0,80);geaendert();};
     s.append(el('label',{class:'feld',for:'raumName',text:'Name'}),inp);
-    s.append(el('div',{class:'leise',text:'Foto: Fotos\\360\\'+r.datei.replace(/\//g,'\\')}));
+    s.append(el('div',{class:'leise',text:'Foto: '+(S.altPfade&&S.altPfade.has(r.datei)?'Fotos\\360\\':'Fotos\\_360\\')+r.datei.replace(/\//g,'\\')}));
     s.append(el('div',{class:'reihe'},
       el('button',{class:'btn klein',type:'button',id:'bBlick',title:'Der Rundgang öffnet diesen Raum künftig mit genau dieser Blickrichtung',onclick:()=>{if(!S.viewer)return;r.blick={yaw:r2(S.viewer.getYaw()),pitch:r2(S.viewer.getPitch()),hfov:r2(S.viewer.getHfov())};speichern();seiteFuellen();melde('Startblick für „'+r.titel+'“ gespeichert.');}},'Startblick: so wie jetzt'),
       S.rg.start===r.id?el('span',{class:'marke',text:'Rundgang beginnt hier'}):el('button',{class:'btn klein',type:'button',id:'bStart',onclick:()=>{S.rg.start=r.id;speichern();seiteFuellen();}},'Rundgang beginnt hier')));
+    s.append(el('h3',{text:'Ort im Plan'}));
+    if(!S.plan){
+      s.append(el('p',{class:'leise',id:'planStand',text:S.planFehler||'Für die Karte braucht das Projekt einen Plan aus PlanKit. Sobald dort ein Plan angelegt ist, zeigt RundgangKit ihn hier als kleine Karte (nach „Neu einlesen“).'}),
+        S.demo?null:el('div',{class:'reihe'},el('a',{class:'btn klein',href:PLANKIT_URL+(istProjekt(S.name)?'#projekt='+encodeURIComponent(S.name):''),target:'plankit',rel:'noopener'},'PlanKit öffnen')));
+    }else{
+      const g=r.plan&&geschoss(r.plan.g);
+      s.append(el('p',{class:'leise',id:'planStand',text:!r.plan?'Noch nicht im Plan. Setz den Standort, dann erscheint der Raum als Punkt in der Karte.':!g?'Der Plan, in dem der Standort gesetzt war, fehlt in PlanKit. Bitte neu setzen.':
+        'Standort gesetzt'+(S.plan.geschosse.length>1?' ('+g.name+')':'')+(Number.isFinite(r.plan.nord)?' · Blickrichtung ausgerichtet.':' · Blickrichtung noch nicht ausgerichtet.')}));
+      s.append(el('div',{class:'reihe'},
+        el('button',{class:'btn klein',type:'button',id:'bStandort',title:'Danach im Plan auf die Stelle klicken, an der das Foto aufgenommen wurde',onclick:()=>kartenModus('standort')},r.plan?'Standort neu setzen':'Standort im Plan setzen'),
+        r.plan&&g?el('button',{class:'btn klein',type:'button',id:'bRichtung',title:'Damit die Karte zeigt, wohin man gerade schaut',onclick:()=>kartenModus('richtung')},'Blickrichtung ausrichten'):null,
+        r.plan?el('button',{class:'btn klein',type:'button',id:'bPlanWeg',onclick:()=>{delete r.plan;speichern();seiteFuellen();}},'aus dem Plan nehmen'):null));
+    }
     s.append(el('h3',{text:'Durchgänge von hier'}));
     const andere=v.filter(x=>x.id!==r.id);
     if(!andere.length)s.append(el('p',{class:'leise',text:'Für Durchgänge braucht es mindestens zwei Räume.'}));
@@ -522,10 +825,11 @@ function seiteFuellen(){
     s.append(el('h3',{text:'Fotos'}),el('div',{class:'reihe'},
       el('button',{class:'btn klein',type:'button',onclick:()=>$('fotoWahl').click()},'360°-Fotos hinzufügen …'),
       el('button',{class:'btn klein',type:'button',onclick:()=>neuEinlesen()},'Neu einlesen')),
-      el('p',{class:'leise',text:'Die Originale liegen in „Fotos\\360“ und bleiben unverändert. RundgangKit arbeitet mit verkleinerten Kopien (höchstens 4096 Bildpunkte breit) im Ordner „_Spektron“.'}));
+      el('p',{class:'leise',text:'Die Originale liegen in „Fotos\\_360“ und bleiben unverändert. RundgangKit arbeitet mit verkleinerten Kopien (höchstens 4096 Bildpunkte breit) im Ordner „_Spektron“.'}));
   }
   if(!bearb&&v.length>1&&!v.some(x=>x.durchgaenge.length))s.append(el('div',{class:'gelb',text:'Noch keine Durchgänge. Klick oben auf „Bearbeiten“, um die Räume miteinander zu verbinden.'}));
   s.append(el('div',{id:'stand'}));standZeigen();
+  karteZeigen();
 }
 function kopfFuellen(name,info){$('pName').textContent=name||'–';$('pInfo').textContent=info||'';rueckLink(name&&istProjekt(name)?projektNr(name):'');document.title=(name?name+' – ':'')+'RundgangKit';}
 function rundgangZeigen(){
@@ -541,7 +845,7 @@ function rundgangZeigen(){
 function modus(m){
   S.modus=m;$('mAnsehen').classList.toggle('an',m==='ansehen');$('mBearbeiten').classList.toggle('an',m==='bearbeiten');
   $('mAnsehen').setAttribute('aria-pressed',m==='ansehen');$('mBearbeiten').setAttribute('aria-pressed',m==='bearbeiten');
-  S.setzen=null;setzenAnzeigen();menueZu();if(S.rg){viewerNeu();seiteFuellen();}
+  S.setzen=null;S.karte.modus=null;setzenAnzeigen();menueZu();if(S.rg){viewerNeu();seiteFuellen();}
 }
 $('mAnsehen').onclick=()=>modus('ansehen');$('mBearbeiten').onclick=()=>modus('bearbeiten');
 
@@ -572,7 +876,7 @@ async function ausZentrale(name){
   };
   if(await schreibrecht(root,false)){if(lauf===zentraleLauf)await go();return;}
   if(lauf!==zentraleLauf)return;
-  startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Browser möchte einmal bestätigt haben, dass RundgangKit im Archivordner lesen und speichern darf. RundgangKit schreibt nur in „Fotos\\360“ (wenn du Fotos hinzufügst) und in „_Spektron\\RundgangKit“.',
+  startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Browser möchte einmal bestätigt haben, dass RundgangKit im Archivordner lesen und speichern darf. RundgangKit schreibt nur in „Fotos\\_360“ (wenn du Fotos hinzufügst) und in „_Spektron\\RundgangKit“.',
     knoepfe:[{text:`Projekt ${name} öffnen`,primary:true,id:'sErlauben',aktion:async()=>{if(await schreibrecht(root,true))await go();else melde('Ohne Zugriff auf den Archivordner kann RundgangKit das Projekt nicht öffnen. Du kannst es erneut versuchen oder den Projektordner selbst wählen.',9000);}},K.beispiel]});
 }
 addEventListener('hashchange',()=>{const n=projektAusUrl();if(n&&!(S.dir&&n===S.name))ausZentrale(n);});
@@ -598,12 +902,20 @@ function beispielBild(name,farbe,tuer){
   x.font='28px sans-serif';x.fillText('Beispiel – kein echtes Foto',w*.5,h*.9);
   return new Promise(ok=>c.toBlob(b=>ok(b),'image/jpeg',.85));
 }
+function beispielPlan(){
+  const c=document.createElement('canvas');c.width=1000;c.height=600;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,1000,600);x.strokeStyle='#33414f';x.lineWidth=12;x.strokeRect(30,30,940,540);
+  x.beginPath();x.moveTo(500,30);x.lineTo(500,250);x.moveTo(500,350);x.lineTo(500,570);x.stroke();
+  x.fillStyle='#6b8199';x.font='38px sans-serif';x.textAlign='center';x.fillText('Küche',260,200);x.fillText('Flur',740,200);
+  return c;
+}
 async function beispielZeigen(){
   allesLeeren();S.demo=true;S.name='Beispiel-Rundgang';S.nr='';
   const rg=leererRundgang();rg.zaehler={raum:2,durchgang:2};rg.start='r1';
-  rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],kopie:{}},
-             {id:'r2',titel:'Flur (Beispiel)',datei:'Flur.jpg',blick:{yaw:180,pitch:0,hfov:100},durchgaenge:[{id:'d2',ziel:'r1',pitch:-2,yaw:-90}],kopie:{}}];
+  rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],kopie:{},plan:{g:'p',x:260,y:300,pw:1000,ph:600,nord:0}},
+             {id:'r2',titel:'Flur (Beispiel)',datei:'Flur.jpg',blick:{yaw:180,pitch:0,hfov:100},durchgaenge:[{id:'d2',ziel:'r1',pitch:-2,yaw:-90}],kopie:{},plan:{g:'p',x:740,y:300,pw:1000,ph:600,nord:-90}}];
   S.rg=rg;
+  S.plan={datei:'Beispiel',geschosse:[{key:'p',name:'Plan',pw:1000,ph:600,bild:beispielPlan(),proben:[{x:120,y:110},{x:400,y:470},{x:860,y:140}]}]};
   const b1=await beispielBild('Küche','#e9d9c0',.5),b2=await beispielBild('Flur','#d5e2ee',.25);
   S.urls.set('r1',URL.createObjectURL(b1));S.urls.set('r2',URL.createObjectURL(b2));S.vorschau.set('r1',S.urls.get('r1'));S.vorschau.set('r2',S.urls.get('r2'));
   rundgangZeigen();
@@ -617,9 +929,18 @@ async function weitergabeBauen(){
   const v=sichtbar();const raeume=[];
   let i=0;for(const r of v){i++;arbeit(`Bild ${i} von ${v.length} wird eingepackt …`,(i-1)/v.length);
     const blob=await (await fetch(S.urls.get(r.id))).blob();
-    raeume.push({id:r.id,titel:r.titel,bild:await blobZuDataUrl(blob),blick:r.blick,durchgaenge:r.durchgaenge.filter(d=>v.some(x=>x.id===d.ziel)).map(d=>({ziel:d.ziel,pitch:d.pitch,yaw:d.yaw}))});}
+    const e={id:r.id,titel:r.titel,bild:await blobZuDataUrl(blob),blick:r.blick,durchgaenge:r.durchgaenge.filter(d=>v.some(x=>x.id===d.ziel)).map(d=>({ziel:d.ziel,pitch:d.pitch,yaw:d.yaw}))};
+    const g=r.plan&&geschoss(r.plan.g);
+    if(g){const p=kartePunkte(g).find(x=>x.id===r.id);if(p)e.plan={g:g.key,x:r2(p.x),y:r2(p.y),...(Number.isFinite(p.nord)?{nord:p.nord}:{})};}
+    raeume.push(e);}
+  // Grundriss: nur die Pläne, auf denen ein Raum steht – verkleinert (höchstens 1400 Bildpunkte), Proben nur als Punkte ohne Beschriftung
+  const plaene={};
+  for(const e of raeume){if(!e.plan||plaene[e.plan.g])continue;const g=geschoss(e.plan.g);
+    const k=Math.min(1,1400/Math.max(g.bild.width,g.bild.height)),c=document.createElement('canvas');c.width=Math.round(g.bild.width*k);c.height=Math.round(g.bild.height*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(g.bild,0,0,c.width,c.height);
+    plaene[e.plan.g]={name:g.name,bild:c.toDataURL('image/jpeg',.85),pw:g.pw,ph:g.ph,proben:g.proben.map(p=>({x:r2(p.x),y:r2(p.y)}))};}
   const titel=S.demo?'Beispiel-Rundgang':S.name;
-  const daten={titel,start:startRaum().id,stand:new Date().toLocaleDateString('de-DE'),raeume};
+  const daten={titel,start:startRaum().id,stand:new Date().toLocaleDateString('de-DE'),raeume,plaene};
   const json=JSON.stringify(daten).replace(/</g,'\\u003c');
   const css=$('pnStil').textContent,js=$('pnQuelle').textContent;
   const html=`<!doctype html>
@@ -641,8 +962,16 @@ html,body{height:100%;margin:0;font-family:"Segoe UI",system-ui,sans-serif;backg
 .durchgang .schild{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:rgba(20,30,45,.85);color:#fff;font-size:13px;padding:3px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
 .pnlm-controls-container{top:56px}
 .pnlm-panorama-info{display:none!important}
+#karte{position:absolute;right:12px;bottom:64px;z-index:3;width:250px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.4);display:none;color:#21303e}
+#karte.gross{width:min(540px,80vw)}
+#karte .kk{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;font-size:12px;border-bottom:1px solid #dce8f5}
+#karte .kk b{flex:1;font-weight:600}
+#karte .kk button{border:1px solid #c2d6ec;background:#fff;border-radius:5px;font-size:12px;line-height:1;padding:3px 6px;cursor:pointer}
+#kc{display:block;width:100%;cursor:pointer}
+@media (max-width:600px){#karte{width:170px}}
 </style></head><body>
 <div id="pano"></div><div id="kopf"><b>${htmlText(titel)}</b><span>360°-Rundgang · Stand ${htmlText(daten.stand)} · Pfeile anklicken, um in den nächsten Raum zu gehen</span></div><div id="raeume"></div>
+<div id="karte"><div class="kk"><b id="kn">Plan</b><button id="kg" type="button" title="größer oder kleiner">⤢</button></div><canvas id="kc"></canvas></div>
 <script>${js.replace(/<\/script/gi,'<\\/script')}<\/script>
 <script>
 var D=${json};
@@ -655,6 +984,28 @@ var leiste=document.getElementById('raeume');
 D.raeume.forEach(function(r){var b=document.createElement('button');b.textContent=r.titel;b.dataset.id=r.id;b.onclick=function(){v.loadScene(r.id);};leiste.appendChild(b);});
 function markiere(id){[].forEach.call(leiste.children,function(b){b.className=b.dataset.id===id?'akt':'';});}
 markiere(D.start);v.on('scenechange',markiere);
+${zeichneKarte.toString()}
+var PL=D.plaene||{},bilder={},kk=document.getElementById('karte'),kc=document.getElementById('kc'),lage=null,letzt='',gz=null;
+Object.keys(PL).forEach(function(k){var i=new Image();i.onload=function(){letzt='';};i.src=PL[k].bild;bilder[k]=i;if(!gz)gz=k;});
+function raumVon(id){for(var i=0;i<D.raeume.length;i++)if(D.raeume[i].id===id)return D.raeume[i];return null;}
+function malen(){
+  var r=raumVon(v.getScene());if(r&&r.plan&&PL[r.plan.g])gz=r.plan.g;
+  if(!gz){kk.style.display='none';return;}
+  kk.style.display='block';var p=PL[gz];document.getElementById('kn').textContent=p.name&&p.name!=='Plan'?'Plan · '+p.name:'Plan';
+  var W=kc.clientWidth,H=Math.round(W*Math.max(.45,Math.min(1.1,p.ph/p.pw))),dpr=window.devicePixelRatio||1;
+  if(kc.width!==Math.round(W*dpr)||kc.height!==Math.round(H*dpr)){kc.style.height=H+'px';kc.width=Math.round(W*dpr);kc.height=Math.round(H*dpr);}
+  if(!bilder[gz].complete)return;
+  var ctx=kc.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  var pts=[];D.raeume.forEach(function(x){if(x.plan&&x.plan.g===gz)pts.push({id:x.id,x:x.plan.x,y:x.plan.y});});
+  var hier=r&&r.plan&&r.plan.g===gz?r:null;
+  var sicht=hier&&typeof hier.plan.nord==='number'?{x:hier.plan.x,y:hier.plan.y,winkel:hier.plan.nord+v.getYaw(),hfov:v.getHfov()}:null;
+  lage=zeichneKarte(ctx,W,H,bilder[gz],p.pw,p.ph,p.proben,pts,hier?hier.id:null,sicht);
+}
+(function schleife(){requestAnimationFrame(schleife);var k;try{k=v.getScene()+'|'+v.getYaw().toFixed(1)+'|'+v.getHfov().toFixed(1)+'|'+kc.clientWidth;}catch(e){return;}if(k!==letzt){letzt=k;malen();}})();
+kc.onclick=function(e){if(!lage||!gz)return;var b=kc.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top,best=null,bd=16;
+  D.raeume.forEach(function(x){if(!x.plan||x.plan.g!==gz)return;var d=Math.hypot(lage.ox+x.plan.x*lage.s-mx,lage.oy+x.plan.y*lage.s-my);if(d<bd){bd=d;best=x;}});
+  if(best)v.loadScene(best.id);};
+document.getElementById('kg').onclick=function(){kk.classList.toggle('gross');letzt='';};
 <\/script></body></html>`;
   arbeit(null);
   return new Blob([html],{type:'text/html'});
@@ -681,7 +1032,7 @@ if(!WEBGL)startZeigen({eyebrow:'Hinweis',titel:'360°-Bilder gehen hier nicht',t
 else{
   const n=projektAusUrl();
   if(n)ausZentrale(n);
-  else startZeigen({titel:'360°-Rundgang',text:'Öffne einen Projektordner. RundgangKit zeigt die 360°-Fotos aus dem Ordner „Fotos\\360“ als Rundgang: Raum für Raum, mit Durchgängen zum Anklicken.\n\nDie Originalfotos bleiben unverändert. Gespeichert wird im Projektordner unter „_Spektron“.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});
+  else startZeigen({titel:'360°-Rundgang',text:'Öffne einen Projektordner. RundgangKit zeigt die 360°-Fotos aus dem Ordner „Fotos\\_360“ als Rundgang: Raum für Raum, mit Durchgängen zum Anklicken.\n\nDie Originalfotos bleiben unverändert. Gespeichert wird im Projektordner unter „_Spektron“.',knoepfe:[{...K.ordner,primary:true},K.beispiel]});
 }
 </script>
 </body>

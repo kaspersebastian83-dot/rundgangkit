@@ -10,7 +10,35 @@ Adresse: `https://kaspersebastian83-dot.github.io/rundgangkit/` (GitHub Pages mu
 Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie bei den anderen Apps aus dem Browser-Speicher
 `mosaik-suite` (Schlüssel `archiv`, nur gelesen).
 
-Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026).
+Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
+für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
+
+## 0.2.0 (05.12.2026) – Grundriss-Karte und „Ansicht als Foto“
+
+- **Originale jetzt in `Fotos/_360`** (K1). Grund: FotoKit liest Unterordner von `Fotos` mit und hätte `Fotos/360` als normale Fotos
+  gezeigt (und in die Bilddoku gebracht); Ordner mit `_` vorne lässt FotoKit aus. Der frühere Ordner `Fotos/360` wird weiter gelesen.
+  Liegt dort etwas, steht eine gelbe Zeile mit „Nach „Fotos\_360“ verschieben“: kopiert jede Datei (auch Unterordner, auch .insp),
+  prüft die Größe, löscht erst dann das alte, überschreibt nie (gleicher Name, andere Größe → bleibt liegen und wird genannt), räumt
+  den leeren alten Ordner weg. Die Arbeitskopien bleiben gültig (nichts wird neu verkleinert); `datei` in der Rundgang-Datei bleibt gleich.
+- **Grundriss-Karte** (K2–K5) unten rechts im Bild, aus dem Plan in PlanKit – **nur gelesen**, die PlanKit-Datei wird nie geändert.
+  Gefunden wie in GlasKit: Ort nach `spektron-ordner.js`, Hauptdatei „Probenplan <Ordnername>.probenplan“, sonst die neueste.
+  Alle Blätter (Geschosse) mit Planbild, Drehung/Zuschnitt wie in PlanKit; Proben als kleine graue Punkte (Brandherde nicht).
+  - Bearbeiten → „Ort im Plan“: **„Standort im Plan setzen“** (in der Karte auf die Aufnahmestelle klicken), danach gleich
+    **„Blickrichtung“**: Bild drehen, bis das gelbe Kreuz in der Mitte auf etwas zeigt, das man im Plan wiederfindet, und dort in den
+    Plan klicken – oder „Überspringen“. Mit Blickrichtung zeigt ein heller Kegel, wohin man gerade schaut (Breite = Bildwinkel).
+    „aus dem Plan nehmen“ löscht nur den Standort. Esc bricht ab.
+  - Ansehen: Punkt anklicken → in diesen Raum. Karte größer (⤢), ausblenden (–), wieder zeigen („🗺 Plan“); bei mehreren Blättern
+    Auswahl oben, sonst folgt die Karte dem Raum. Ohne Raum im Plan bleibt die Karte im Ansehen weg; ohne Plan steht unter
+    „Ort im Plan“ ein Satz und „PlanKit öffnen“.
+  - Gespeichert je Raum als `plan: {g, x, y, pw, ph, nord?}` (Blatt-Kennung, Punkt in Planeinheiten, Plangröße beim Setzen,
+    Blickrichtung). Ändert sich die Plangröße in PlanKit, wird mitskaliert und gelb gemeldet („Standorte prüfen“).
+- **Ansicht als Foto** (K6, K7): Knopf „📷 Ansicht als Foto“ oben rechts. Rechnet genau den sichtbaren Ausschnitt (Richtung, Neigung,
+  Zoom) **aus dem Original** als normales Foto 1600 × 1200 (4 : 3, JPG 90 %), ohne Schrift im Bild, und speichert es als
+  `Fotos/360 Ansichten/<Raum> - Ansicht <n>.jpg` (n fortlaufend, nie überschrieben). Diesen Ordner zeigt FotoKit wie jeden anderen –
+  dort wird beschrieben und für die Bilddoku ausgewählt. Sehr große Originale werden nur so groß dekodiert, wie der Ausschnitt braucht
+  (höchstens 8192 breit). Fehlt das Original, wird aus der Arbeitskopie gerechnet (mit Hinweis). Im Beispiel: Download.
+- **Als Datei weitergeben** enthält jetzt auch die Karte: die benutzten Planblätter verkleinert (höchstens 1400 Bildpunkte, JPG),
+  Standorte, Blickrichtung (Kegel) und Proben als Punkte ohne Beschriftung; Punkt anklicken wechselt den Raum.
 
 ## 0.1.0 (05.12.2026) – erste Fassung
 
@@ -61,7 +89,9 @@ NODE_PATH=<node_modules mit playwright> node tests/rundgang-check.cjs
 Die Browser-Prüfung legt im privaten Dateisystem des Browsers ein erfundenes Archiv an (gezeichnete 360°-Bilder 6000 × 3000 und
 4096 × 2048, ein flaches Foto, eine .insp-Datei, ein Projekt ohne Fotos, ein Projekt vor Spektron) und prüft: Öffnen aus der
 Projektzentrale, Verkleinern, gelbe Zeilen, Durchgang setzen per Klick, Umbenennen, Startblick, Raumwechsel, Neu laden ohne neue
-Kopien, Fotos hinzufügen, Schutz vor Überschreiben, die weitergegebene Datei (auch schmal mit Touch), Beispiel, keine Anfrage ins
+Kopien, Verschieben aus `Fotos/360`, Grundriss-Karte (Plan aus einer erfundenen PlanKit-Datei mit zwei Blättern, Standort und
+Blickrichtung per Klick, Raumwechsel über die Karte), Ansicht als Foto (Bildschirmmitte und gerechnetes Foto zeigen dieselbe Stelle:
+rote Marke bei yaw 90, blaue bei 45° nach oben), Fotos hinzufügen, Schutz vor Überschreiben, die weitergegebene Datei (auch schmal mit Touch), Beispiel, keine Anfrage ins
 Internet, keine Fehler. Bildschirmfotos in `tests/out/`.
 
 ## NICHT geprüft
@@ -69,8 +99,9 @@ Internet, keine Fehler. Bildschirmfotos in `tests/out/`.
 - **Echte Fotos der X4 Air** (Größe, Speicherbedarf beim Verkleinern sehr großer JPGs, Bildqualität der 4096er-Kopie).
 - Terminal über Remote Desktop (WebGL), echte Handys (iPhone/Android) mit der weitergegebenen Datei.
 - Große Rundgänge (20+ Räume) – Dateigröße der Weitergabe.
+- „Ansicht als Foto“ mit einem echten 72-MP-Original (Speicher und Dauer am Büro-PC); Karte mit echten PlanKit-Plänen (gedrehte,
+  zugeschnittene Pläne sind nur nach dem Code von GlasKit nachgebaut).
 
 ## Ideen für später (E6: erst nach echten Fotos)
 
-- Probenpunkte aus LabelKit/PlanKit im Rundgang, Raum im PlanKit-Plan anklicken, FotoKit-Fotos am Ort, Grundriss-Minikarte,
-  Rundgang als Anlage zum Bericht.
+- Probenpunkte aus LabelKit/PlanKit im 360°-Bild, FotoKit-Fotos am Ort, Rundgang als Anlage zum Bericht.
