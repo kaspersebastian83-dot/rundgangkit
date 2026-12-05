@@ -490,6 +490,17 @@ const schritt=t=>console.log('✓ '+t);
   await page.waitForFunction(id=>raum(id).proben.s2&&raum(id).proben.s2.aus&&S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===1,WZ);
   await page.click('.pb[data-id="s2"] >> text=wieder zeigen');await page.waitForFunction(id=>!raum(id).proben.s2&&S.viewer.isLoaded(),WZ);
   await page.click('.pb[data-id="s4"] >> text=auch hier zeigen');await page.waitForFunction(id=>raum(id).proben.s4&&raum(id).proben.s4.zeigen&&S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===3,WZ);
+  // „auch hier gezeigt“, dann ausgeblendet: „wieder zeigen“ bringt sie hierher zurück (nicht in den näheren Raum)
+  await page.evaluate(()=>S.viewer.lookAt(-20,0,90,false));await page.waitForTimeout(200);
+  await page.locator('#pano .probe[data-id="s4"]').click({force:true});await page.click('#menue >> text=In diesem Raum ausblenden');
+  await page.waitForFunction(id=>raum(id).proben.s4.aus&&raum(id).proben.s4.zeigen&&S.viewer.isLoaded(),WZ);
+  await page.click('.pb[data-id="s4"] >> text=wieder zeigen');
+  await page.waitForFunction(id=>JSON.stringify(raum(id).proben.s4)==='{"zeigen":true}'&&S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===3,WZ);
+  // Standort aus dem Plan nehmen: Proben verschwinden sofort aus dem Bild; wieder setzen bringt sie zurück
+  await page.click('#bPlanWeg');await page.waitForFunction(()=>S.viewer.isLoaded()&&!document.querySelector('#pano .probe'));
+  await page.evaluate(id=>{raum(id).plan={g:'p',x:300,y:300,pw:1000,ph:600,nord:0};geaendert();},WZ);await page.waitForFunction(()=>S.viewer.isLoaded()&&document.querySelectorAll('#pano .probe').length===3);
+  // Asbestgehalt „0 %“ ist kein Nachweis, „0,5 %“ schon
+  assert.deepEqual(await page.evaluate(()=>[['0','%'],['0,5','%'],['< 0,1','%']].map(([r,u])=>bewerte({lab:{art:'Asbest',werte:[{p:'Asbestgehalt',r,u}]}}).stufe)),['kein Asbest nachgewiesen','Asbest nachgewiesen','kein Asbest nachgewiesen']);
   await page.click('.pb[data-id="s1"]');await page.waitForTimeout(800);   // Zeile anklicken zeigt die Probe
   await page.locator('#pano .probe[data-id="s1"]').click({force:true});await page.click('#menue >> text=Lage wieder aus dem Plan');
   await page.waitForFunction(id=>!raum(id).proben.s1&&S.viewer.isLoaded(),WZ);

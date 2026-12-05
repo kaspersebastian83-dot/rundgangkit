@@ -1138,14 +1138,17 @@ function probeHotspot(r,l){const p=l.p,b=p.b;
       if(S.modus==='bearbeiten'){probeMenue(r,l,ev);return;}
       const d=document.querySelector(`#pano .probe[data-id="${CSS.escape(p.id)}"]`);if(d){const auf=!d.classList.contains('offen');document.querySelectorAll('#pano .probe.offen').forEach(x=>x.classList.remove('offen'));d.classList.toggle('offen',auf);}}};
 }
+/** Standort oder Blickrichtung geändert: Proben neu ins Bild rechnen (auch in den anderen Räumen – die Zuordnung zum nächsten Standort kann sich ändern). */
+function probenNeu(){if(S.viewer&&S.plan&&S.plan.geschosse.some(g=>g.proben.length))viewerNeu();}
 function probeFest(r,id,wert){const f=r.proben||(r.proben={});if(wert)f[id]=wert;else delete f[id];if(!Object.keys(f).length)delete r.proben;}
 function probeMenue(r,l,ev){
   const m=$('menue'),p=l.p;m.textContent='';
   m.append(el('b',{text:'Probe '+probeKurz(p)+(p.b.text?': '+p.b.text:'')}));
   const knopf=(t,fn,kl)=>m.append(el('button',{type:'button',class:kl||null,onclick:()=>{menueZu();fn();}},t));
   knopf('Verschieben (genau ins Bild klicken)',()=>{S.karte.modus=null;S.setzen={probe:p.id};setzenAnzeigen();});
-  if(l.fest)knopf('Lage wieder aus dem Plan',()=>{probeFest(r,p.id,null);geaendert();melde('Lage kommt wieder aus dem Plan.');});
-  knopf('In diesem Raum ausblenden',()=>{probeFest(r,p.id,{aus:true});geaendert();melde(`Probe ${p.label} ist in „${r.titel}“ ausgeblendet.`);},'weg');
+  if(l.fest)knopf('Lage wieder aus dem Plan',()=>{const {yaw,pitch,...rest}=(r.proben||{})[p.id]||{};probeFest(r,p.id,Object.keys(rest).length?rest:null);geaendert();melde('Lage kommt wieder aus dem Plan.');});
+  knopf('In diesem Raum ausblenden',()=>{probeFest(r,p.id,{...((r.proben||{})[p.id]||{}),aus:true});   // frühere Korrektur bleibt für „wieder zeigen“
+geaendert();melde(`Probe ${p.label} ist in „${r.titel}“ ausgeblendet.`);},'weg');
   menueAn(ev,250,170);
 }
 function probeZeigen(l){if(S.viewer)S.viewer.lookAt(l.pitch,l.yaw,S.viewer.getHfov(),500);}
@@ -1283,7 +1286,7 @@ $('pano').addEventListener('pointerup',e=>{
   if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.notiz')||e.target.closest('.probe')||e.target.closest('.pnlm-controls-container')))return;
   const [pitch,yaw]=S.viewer.mouseEventToCoords(e),r=raum(S.aktuell);
   if(S.setzen.notiz){S.setzen=null;setzenAnzeigen();if(r)notizFormular(r,null,{yaw,pitch},e);return;}
-  if(S.setzen.probe){const id=S.setzen.probe;S.setzen=null;setzenAnzeigen();if(r){probeFest(r,id,{yaw:r2(yaw),pitch:r2(pitch)});geaendert();melde('Probe verschoben – gilt nur für dieses Foto.');}return;}
+  if(S.setzen.probe){const id=S.setzen.probe;S.setzen=null;setzenAnzeigen();if(r){probeFest(r,id,{...((r.proben||{})[id]||{}),yaw:r2(yaw),pitch:r2(pitch)});geaendert();melde('Probe verschoben – gilt nur für dieses Foto.');}return;}
   if(S.setzen.verschieben){const n=r&&(r.notizen||[]).find(x=>x.id===S.setzen.verschieben);S.setzen=null;setzenAnzeigen();if(n){n.yaw=r2(yaw);n.pitch=r2(pitch);geaendert();melde('Notiz verschoben.');}return;}
   durchgangAnlegen(S.setzen.ziel,pitch,yaw);
 },true);
@@ -1408,7 +1411,7 @@ function asbestBefund(werte){
   const a=werte.filter(w=>ASBEST.test(w.p)&&!/^[-–—]?$/.test(w.r.trim()));if(!a.length)return null;
   const teil=w=>GEHALT.test(w.p.trim())?`${w.r.trim()}${w.u.trim()&&/\d/.test(w.r)?` ${w.u.trim()}`:''}`:ART.test(w.p.trim())?w.r.trim():`${w.p.trim()}: ${w.r.trim()}`;
   const sortiert=[...a.filter(w=>!GEHALT.test(w.p.trim())),...a.filter(w=>GEHALT.test(w.p.trim()))];
-  const gehaltPositiv=w=>GEHALT.test(w.p.trim())&&/\d/.test(w.r)&&!/^\s*</.test(w.r)&&!NEGATIV.test(w.r.trim());
+  const gehaltPositiv=w=>{if(!GEHALT.test(w.p.trim())||!/\d/.test(w.r)||/^\s*</.test(w.r)||NEGATIV.test(w.r.trim()))return false;const n=labNumber(w.r.replace(/%/g,'').trim());return !Number.isFinite(n)||n>0;};   // abweichend von PlanKit: „0 %“ ist kein Nachweis
   return {text:[...new Set(sortiert.map(teil))].join(' · '),gefunden:a.some(w=>(POSITIV.test(w.r.trim())&&!NEGATIV.test(w.r.trim()))||gehaltPositiv(w))};
 }
 const ASBEST_PARAM='Asbest';
@@ -1587,7 +1590,7 @@ $('karteC').addEventListener('click',e=>{
     if(px<0||py<0||px>g.pw||py>g.ph){melde('Bitte in den Plan klicken.');return;}
     const nord=r.plan&&geschoss(r.plan.g)===g&&Number.isFinite(r.plan.nord)?r.plan.nord:null;   // gleicher Plan: Ausrichtung bleibt gültig
     r.plan={g:g.key,x:r2(px),y:r2(py),pw:g.pw,ph:g.ph};if(nord!=null)r.plan.nord=nord;
-    S.karte.g=g.key;speichern();
+    S.karte.g=g.key;speichern();probenNeu();
     S.karte.modus=nord==null?'richtung':null;     // gleich weiter mit der Blickrichtung (darf man überspringen)
     setzenAnzeigen();karteZeigen();seiteFuellen();
     melde(`Standort von „${r.titel}“ gesetzt.`+(nord==null?' Jetzt noch die Blickrichtung – oder „Überspringen“.':''),6000);
@@ -1597,7 +1600,7 @@ $('karteC').addEventListener('click',e=>{
     if(!hier){melde('Dieser Raum liegt auf einem anderen Plan – oben in der Karte den richtigen wählen.');return;}
     const dx=px-hier.x,dy=py-hier.y;if(Math.hypot(dx,dy)*L.s<10){melde('Bitte etwas weiter weg vom Standort klicken – auf die Stelle, auf die das Kreuz zeigt.');return;}
     let nord=Math.atan2(dy,dx)*180/Math.PI-S.viewer.getYaw();nord=((nord%360)+540)%360-180;
-    r.plan.nord=r2(nord);S.karte.modus=null;speichern();setzenAnzeigen();karteZeigen();seiteFuellen();
+    r.plan.nord=r2(nord);S.karte.modus=null;speichern();probenNeu();setzenAnzeigen();karteZeigen();seiteFuellen();
     melde(`Blickrichtung für „${r.titel}“ ausgerichtet. Der helle Kegel in der Karte zeigt jetzt, wohin du schaust.`,6000);
     return;}
   if(S.karte.modus)return;
@@ -1687,7 +1690,7 @@ function probenSeite(s,r,bearb){
   s.append(el('p',{class:'leise',id:'probenStand',text:l.hier.length?`${l.hier.length} Probe${l.hier.length===1?'':'n'} in diesem Bild – Farbe nach Laborergebnis wie in PlanKit. Liegt eine Probe nicht genau, im Bild anklicken → „Verschieben“.`:'In der Nähe dieses Standorts liegen im Plan keine Proben.'}),
     el('div',{class:'reihe'},el('label',{for:'kamHoehe',class:'leise',text:'Kamerahöhe (m)'}),hoehe));
   for(const x of l.hier)s.append(zeile(x,x.fest?el('span',{class:'marke',text:'von Hand'}):null));
-  for(const x of l.aus)s.append(zeile(x,el('button',{class:'btn klein',type:'button',title:'Wieder in diesem Bild zeigen',onclick:()=>{probeFest(r,x.p.id,null);geaendert();}},'wieder zeigen')));
+  for(const x of l.aus)s.append(zeile(x,el('button',{class:'btn klein',type:'button',title:'Wieder in diesem Bild zeigen',onclick:()=>{const {aus,...rest}=(r.proben||{})[x.p.id]||{};probeFest(r,x.p.id,Object.keys(rest).length?rest:null);geaendert();}},'wieder zeigen')));
   for(const x of l.nah)s.append(zeile(x,el('button',{class:'btn klein',type:'button',title:'Die Probe liegt näher an einem anderen Standort – trotzdem auch hier zeigen',onclick:()=>{probeFest(r,x.p.id,{zeigen:true});geaendert();}},'auch hier zeigen')));
 }
 function seiteFuellen(){
@@ -1726,7 +1729,7 @@ function seiteFuellen(){
       s.append(el('div',{class:'reihe'},
         el('button',{class:'btn klein',type:'button',id:'bStandort',title:'Danach im Plan auf die Stelle klicken, an der das Foto aufgenommen wurde',onclick:()=>kartenModus('standort')},r.plan?'Standort neu setzen':'Standort im Plan setzen'),
         r.plan&&g?el('button',{class:'btn klein',type:'button',id:'bRichtung',title:'Damit die Karte zeigt, wohin man gerade schaut',onclick:()=>kartenModus('richtung')},'Blickrichtung ausrichten'):null,
-        r.plan?el('button',{class:'btn klein',type:'button',id:'bPlanWeg',onclick:()=>{delete r.plan;speichern();seiteFuellen();}},'aus dem Plan nehmen'):null));
+        r.plan?el('button',{class:'btn klein',type:'button',id:'bPlanWeg',onclick:()=>{delete r.plan;speichern();probenNeu();seiteFuellen();}},'aus dem Plan nehmen'):null));
     }
     if(S.plan)probenSeite(s,r,true);
     s.append(el('h3',{text:'Notizen in diesem Raum'}));
