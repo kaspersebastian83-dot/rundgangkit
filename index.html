@@ -1129,8 +1129,13 @@ function zielVon(id){let z=id;for(let i=0;i<6&&S.rg;i++){const n=S.rg.raeume.fin
 function durchgaengeUebernehmen(r,a){
   if(r.durchgaenge.length||!a.durchgaenge.length)return 0;
   const v=zahl(r.vorher&&r.vorher.versatz);
-  r.durchgaenge=a.durchgaenge.map(d=>({id:'d'+(++S.rg.zaehler.durchgang),ziel:d.ziel,pitch:d.pitch,yaw:r2(((d.yaw-v)%360+540)%360-180)}));
+  r.durchgaenge=a.durchgaenge.map(d=>({id:'d'+(++S.rg.zaehler.durchgang),ziel:d.ziel,pitch:d.pitch,yaw:r2(((d.yaw-v)%360+540)%360-180),geerbt:true}));
   return r.durchgaenge.length;
+}
+/** Neue Ausrichtung: übernommene Durchgänge (geerbt) drehen um die Änderung mit, selbst gesetzte bleiben, wo sie sind. */
+function versatzSetzen(r,neu){
+  const alt=zahl(r.vorher.versatz);r.vorher.versatz=r2(neu);const dv=r.vorher.versatz-alt;
+  if(dv)for(const d of r.durchgaenge)if(d.geerbt)d.yaw=r2(((d.yaw-dv)%360+540)%360-180);
 }
 const frueherIds=()=>new Set(S.rg?S.rg.raeume.filter(r=>r.vorher&&!r.aus&&!r.kein360&&S.urls.has(r.id)).map(r=>r.vorher.raum):[]);
 function vorherVon(r){const a=r&&r.vorher&&raum(r.vorher.raum);return a&&S.urls.has(a.id)&&!a.kein360?a:null;}
@@ -1148,7 +1153,7 @@ function vergleichZeigen(ausrichten){
   const knopf=(t,id,fn,an)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.id=id;if(an)b.className='an';b.onclick=fn;o.leiste.append(b);return b;};
   if(ausrichten){
     const s=document.createElement('span');s.textContent='Dreh beide Bilder, bis sie auf dieselbe Stelle zeigen (z. B. eine Ecke oder ein Fenster) – dann „Ausrichtung übernehmen“.';o.leiste.append(s);
-    knopf('Ausrichtung übernehmen','vgUebernehmen',()=>{r.vorher.versatz=r2(o.ausrichtung());r.vorher.ausgerichtet=true;const n=durchgaengeUebernehmen(r,a);vergleichZu();geaendert();
+    knopf('Ausrichtung übernehmen','vgUebernehmen',()=>{versatzSetzen(r,o.ausrichtung());r.vorher.ausgerichtet=true;const n=durchgaengeUebernehmen(r,a);vergleichZu();geaendert();
       melde('Vorher/Nachher ausgerichtet – beide Bilder drehen sich jetzt gemeinsam.'+(n?` ${n} Durchg${n===1?'ang':'änge'} vom früheren Stand übernommen – bitte kurz prüfen.`:''),8000);},true);
   }else{
     const n=knopf('Nebeneinander','vgNeben',()=>{S.vgModus='neben';o.modus('neben');n.className='an';sch.className='';},o.art==='neben');
@@ -1156,13 +1161,22 @@ function vergleichZeigen(ausrichten){
   }
   knopf('✕ Schließen','vgZu',()=>vergleichZu());
 }
-function vergleichZu(){if(S.vergleich){const o=S.vergleich;S.vergleich=null;
-  // Blick des Nachher-Bilds zurück in den Rundgang
-  try{if(S.viewer&&!o.frei)S.viewer.lookAt(o.vb.getPitch(),o.vb.getYaw(),o.vb.getHfov(),false);}catch{}o.zu();}
+function vergleichZu(raumwechsel){if(S.vergleich){const o=S.vergleich;S.vergleich=null;
+  // Blick des Nachher-Bilds zurück in den Rundgang – nicht beim Raumwechsel, da gilt der Startblick des neuen Raums
+  try{if(S.viewer&&!o.frei&&!raumwechsel)S.viewer.lookAt(o.vb.getPitch(),o.vb.getYaw(),o.vb.getHfov(),false);}catch{}o.zu();}
   const b=$('vergleich');if(b)b.remove();}
 function vergleichKnopf(){const r=raum(S.aktuell);$('bVergleich').hidden=!S.viewer||!vorherVon(r);}
 $('bVergleich').onclick=()=>vergleichZeigen(false);
 
+/** Raumwechsel erst, wenn das laufende Bild fertig geladen ist – Pannellum 2.5.6 stolpert sonst (Fehler „setting 'src'“, Bild bleibt leer).
+    Der letzte Wunsch gewinnt. Steckt unverändert auch in der weitergegebenen Datei. */
+function sichererWechsel(v){
+  var echt=v.loadScene.bind(v),warte=null;
+  function weiter(){if(warte){var a=warte;warte=null;echt.apply(null,a);}}
+  v.loadScene=function(){var a=[].slice.call(arguments);if(v.isLoaded())return echt.apply(null,a);warte=a;};
+  v.on('load',function(){setTimeout(weiter,0);});v.on('error',weiter);
+  return v;
+}
 function viewerNeu(blick){
   if(!WEBGL)return;
   const v=sichtbar();
@@ -1179,7 +1193,8 @@ function viewerNeu(blick){
   if(blick)Object.assign(scenes[aktuell],{yaw:blick.yaw,pitch:blick.pitch,hfov:blick.hfov});
   S.aktuell=aktuell;
   S.viewer=pannellum.viewer('pano',{default:{firstScene:aktuell,sceneFadeDuration:blick?0:500,autoLoad:true,compass:false,showFullscreenCtrl:true,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',loadButtonLabel:'Laden',bylineLabel:'',genericWebGLError:'Dieser Browser kann keine 360°-Bilder zeigen (WebGL fehlt).',textureSizeError:'Das Bild ist für diese Grafikkarte zu groß (höchstens %s Bildpunkte breit).',iOS8WebGLError:'Bitte ein neueres Gerät benutzen.',unknownError:'Unbekannter Fehler – Bild bitte neu einlesen.',noPanoramaError:'Kein Bild angegeben.',fileAccessError:'Bild nicht lesbar.',malformedURLError:'Bildadresse ungültig.',twoTouchActivate:'Mit zwei Fingern bewegen',twyTouchActivate:'Mit zwei Fingern bewegen',ctrlZoomActivate:'Strg + Mausrad zum Zoomen',cmdZoomActivate:'⌘ + Mausrad zum Zoomen'}},scenes});
-  S.viewer.on('scenechange',id=>{vergleichZu();S.aktuell=id;S.setzen=null;S.karte.modus=null;karteFolgen();setzenAnzeigen();menueZu();seiteFuellen();
+  sichererWechsel(S.viewer);
+  S.viewer.on('scenechange',id=>{vergleichZu(true);S.aktuell=id;S.setzen=null;S.karte.modus=null;karteFolgen();setzenAnzeigen();menueZu();seiteFuellen();
     if(S.rueckweg){const z=S.rueckweg;S.rueckweg=null;S.viewer.on('load',function einmal(){S.viewer.off('load',einmal);if(S.aktuell===id&&S.modus==='bearbeiten')setzenStarten(z);});}});
   S.viewer.on('error',t=>melde('Anzeige: '+t,8000));
   $('bFoto').hidden=false;karteFolgen();karteZeigen();vergleichKnopf();
@@ -1735,6 +1750,8 @@ var scenes={};D.raeume.forEach(function(r){var b=r.blick||{};scenes[r.id]={type:
     clickHandlerFunc:function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var auf=!ich.classList.contains('offen');[].forEach.call(document.querySelectorAll('.notiz.offen'),function(x){x.classList.remove('offen');});if(auf)ich.classList.add('offen');},
     createTooltipFunc:function(div){ich=div;var p=document.createElement('div');p.className='punkt';p.textContent=n.zeichen;var b=document.createElement('div');b.className='blase';var k=document.createElement('b');k.textContent=n.name;b.appendChild(k);b.appendChild(document.createTextNode(n.text));div.appendChild(p);div.appendChild(b);}};}))};});
 var v=pannellum.viewer('pano',{default:{firstScene:D.start,sceneFadeDuration:500,autoLoad:true,compass:false,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',bylineLabel:''}},scenes:scenes});
+${sichererWechsel.toString()}
+sichererWechsel(v);
 var leiste=document.getElementById('raeume');
 D.raeume.forEach(function(r){var b=document.createElement('button');b.textContent=r.titel;b.dataset.id=r.id;b.onclick=function(){v.loadScene(r.id);};leiste.appendChild(b);});
 function markiere(id){[].forEach.call(leiste.children,function(b){b.className=b.dataset.id===id?'akt':'';});}
@@ -1743,13 +1760,13 @@ ${vergleichBauen.toString()}
 var vgK=document.getElementById('vgKnopf'),vgBox=document.getElementById('vergleich'),vgO=null,vgArt='neben';
 function vgRaum(){var r=null;D.raeume.forEach(function(x){if(x.id===v.getScene())r=x;});return r;}
 function vgKnopfZeigen(){var r=vgRaum();vgK.style.display=r&&r.vorher&&!vgO?'block':'none';}
-function vgZu(){if(!vgO)return;try{v.lookAt(vgO.vb.getPitch(),vgO.vb.getYaw(),vgO.vb.getHfov(),false);}catch(e){}vgO.zu();vgO=null;vgKnopfZeigen();}
+function vgZu(raumwechsel){if(!vgO)return;try{if(!raumwechsel)v.lookAt(vgO.vb.getPitch(),vgO.vb.getYaw(),vgO.vb.getHfov(),false);}catch(e){}vgO.zu();vgO=null;vgKnopfZeigen();}
 vgK.onclick=function(){var r=vgRaum();if(!r||!r.vorher)return;
   vgO=vergleichBauen(vgBox,{bild:r.vorher.bild,titel:r.vorher.titel,stand:r.vorher.stand},{bild:r.bild,titel:r.titel,stand:r.vorher.standNach},r.vorher.versatz,{yaw:v.getYaw(),pitch:v.getPitch(),hfov:v.getHfov()},vgArt);
   function kn(t,fn,an){var b=document.createElement('button');b.type='button';b.textContent=t;if(an)b.className='an';b.onclick=fn;vgO.leiste.appendChild(b);return b;}
   var n=kn('Nebeneinander',function(){vgArt='neben';vgO.modus('neben');n.className='an';s.className='';},vgArt==='neben'),s=kn('Schieber',function(){vgArt='schieber';vgO.modus('schieber');s.className='an';n.className='';},vgArt==='schieber');
   kn('\u2715 Schließen',vgZu);vgKnopfZeigen();};
-v.on('scenechange',function(){vgZu();vgKnopfZeigen();});v.on('load',vgKnopfZeigen);
+v.on('scenechange',function(){vgZu(true);vgKnopfZeigen();});v.on('load',vgKnopfZeigen);
 ${zeichneKarte.toString()}
 var PL=D.plaene||{},bilder={},kk=document.getElementById('karte'),kc=document.getElementById('kc'),lage=null,letzt='',gz=null;
 Object.keys(PL).forEach(function(k){var i=new Image();i.onload=function(){letzt='';};i.src=PL[k].bild;bilder[k]=i;if(!gz)gz=k;});
