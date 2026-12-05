@@ -399,6 +399,13 @@ const schritt=t=>console.log('✓ '+t);
   const r3=await page.evaluate(()=>S.rg.raeume[2]);
   assert.ok(Math.abs(r3.vorher.versatz+90)<1,JSON.stringify(r3.vorher));
   assert.deepEqual(r3.durchgaenge.map(d=>[d.id,d.ziel,Math.round(d.yaw)]),[['d3','r2',-90]]);   // Tür zur Küche: im alten Foto yaw 180, im neuen 180-(-90)... = -90
+  // Ausrichtung korrigieren: übernommene Durchgänge drehen mit (Versatz -60 → Tür bei 180+60 = -120), dann zurück auf -90
+  const neuAusrichten=async(yb)=>{await page.evaluate(()=>vergleichZeigen(true));await page.waitForFunction(()=>S.vergleich&&S.vergleich.va.isLoaded()&&S.vergleich.vb.isLoaded(),null,{timeout:20000});
+    await page.evaluate(yb=>{S.vergleich.va.setYaw(0,false);S.vergleich.vb.setYaw(yb,false);},yb);await page.click('#vgUebernehmen');await page.waitForFunction(()=>!document.getElementById('vergleich')&&S.viewer.isLoaded());};
+  await neuAusrichten(60);
+  assert.deepEqual(await page.evaluate(()=>S.rg.raeume[2].durchgaenge.map(d=>[d.id,Math.round(d.yaw)])),[['d3',-120]]);
+  await neuAusrichten(90);
+  assert.deepEqual(await page.evaluate(()=>S.rg.raeume[2].durchgaenge.map(d=>[d.id,Math.round(d.yaw)])),[['d3',-90]]);
   // Ansehen: Pfeil aus der Küche führt jetzt in den neuen Stand; Vergleich dreht gemeinsam
   await page.click('#mAnsehen');await page.evaluate(()=>S.viewer.loadScene('r2'));await page.waitForFunction(()=>S.aktuell==='r2'&&S.viewer.isLoaded());
   assert.equal(await page.locator('#pano .durchgang .schild').first().textContent(),'Flur saniert');
@@ -415,6 +422,14 @@ const schritt=t=>console.log('✓ '+t);
   await page.waitForTimeout(300);await shot('8c-schieber');
   await page.click('#vgZu');assert.equal(await page.locator('#vergleich').count(),0);
   assert.ok(Math.abs(await page.evaluate(()=>S.viewer.getYaw())-120)<1,'Blick nach dem Vergleich nicht übernommen');
+  // Raumwechsel bei offenem Vergleich: der neue Raum öffnet mit seinem eigenen Startblick
+  await page.click('#bVergleich');await page.waitForFunction(()=>S.vergleich&&S.vergleich.vb.isLoaded(),null,{timeout:20000});
+  await page.evaluate(()=>{S.rg.raeume[0].blick={yaw:33,pitch:0,hfov:100};viewerNeu();});await page.waitForFunction(()=>S.viewer.isLoaded()&&S.aktuell==='r3');
+  await page.click('#bVergleich');await page.waitForFunction(()=>S.vergleich&&S.vergleich.vb.isLoaded(),null,{timeout:20000});
+  await page.evaluate(()=>S.vergleich.vb.setYaw(-150,false));
+  await page.evaluate(()=>S.viewer.loadScene('r2'));await page.waitForFunction(()=>S.aktuell==='r2'&&S.viewer.isLoaded()&&!S.vergleich);
+  assert.ok(Math.abs(await page.evaluate(()=>S.viewer.getYaw())-33)<1,'Startblick des neuen Raums überschrieben: '+await page.evaluate(()=>S.viewer.getYaw()));
+  await page.evaluate(()=>S.viewer.loadScene('r3'));await page.waitForFunction(()=>S.aktuell==='r3'&&S.viewer.isLoaded());
   // Weitergabe: Vergleich steckt mit drin
   const vnHtml=await page.evaluate(async()=>await (await weitergabeBauen()).text());fs.writeFileSync(path.join(out,'weitergabe-vn.html'),vnHtml);
   const p4=await neueSeite();await p4.goto(basis+'/tests/out/weitergabe-vn.html');
