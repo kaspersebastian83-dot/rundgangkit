@@ -114,6 +114,12 @@ main{flex:1;display:flex;min-height:0}
 .notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}
 .notiz .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
 .notiz:hover .blase,.notiz.offen .blase{display:block}
+.probe{width:28px;height:28px;cursor:pointer}
+.probe .mark{min-width:28px;height:28px;box-sizing:border-box;padding:0 4px;border:2px solid #fff;color:#fff;font:700 12px/24px "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.55);text-shadow:0 0 3px rgba(0,0,0,.7);white-space:nowrap;transform:translateX(calc(14px - 50%))}
+.probe-circle .mark{border-radius:14px}.probe-square .mark{border-radius:3px}.probe-diamond .mark{border-radius:3px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);min-width:32px;height:32px;line-height:28px;margin-top:-2px}
+.probe .blase{position:absolute;left:34px;top:-3px;background:#fff;color:#21303e;border-left:5px solid #888;padding:5px 9px;border-radius:6px;font:13px/1.35 "Segoe UI",system-ui,sans-serif;white-space:pre-wrap;width:max-content;max-width:280px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.probe .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
+.probe:hover .blase,.probe.offen .blase{display:block}
 #menue label{display:block;font-size:12px;color:var(--muted);margin:6px 4px 2px}
 #menue input,#menue select,#menue textarea{width:100%;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line2);border-radius:6px;background:#fff}
 #menue textarea{resize:vertical;min-height:54px}
@@ -125,10 +131,17 @@ main{flex:1;display:flex;min-height:0}
 .nz:hover{background:#f4f9fe}
 .nz i{width:12px;height:12px;border-radius:50%;flex:none}
 .nz span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb{display:flex;align-items:center;gap:7px;font-size:13px;padding:5px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.pb:hover{background:#f4f9fe}
+.pb i{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.15)}
+.pb span{flex:1;min-width:0;white-space:pre-line;line-height:1.3}
+.pb .marke{font-size:11px}
+.haken{display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0 6px}
 #wgDialog{border:1px solid var(--line2);border-radius:12px;padding:20px 22px;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
 #wgDialog h2{margin:0 0 8px;font-size:18px}
 #wgDialog p{font-size:14px;line-height:1.45;margin:0 0 10px;color:var(--muted)}
 #wgDialog label{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0}
+#wgDialog label[hidden]{display:none}
 /* Grundriss-Karte und Ansicht als Foto */
 #karte{position:absolute;right:12px;bottom:12px;z-index:4;width:270px;background:#fff;border:1px solid var(--line2);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.3);overflow:hidden}
 #karte.gross{width:min(560px,72%)}
@@ -186,6 +199,7 @@ main{flex:1;display:flex;min-height:0}
   <h2>Als Datei weitergeben</h2>
   <p>Die Datei lässt sich ohne Spektron öffnen. Was soll mit hinein?</p>
   <label id="wgNotizenZeile"><input type="checkbox" id="wgNotizen" checked> <span>Notizen und Befunde im Bild</span></label>
+  <label id="wgProbenZeile"><input type="checkbox" id="wgProben"> <span>Proben und Laborergebnisse im Bild<br><small style="color:var(--muted)">Nur anhaken, wenn der Empfänger die Ergebnisse sehen darf.</small></span></label>
   <div class="reihe" style="justify-content:flex-end;margin-top:14px"><button class="btn" value="nein" type="submit">Abbrechen</button><button class="btn primary" value="ja" id="wgOk" type="submit">Weitergeben …</button></div>
 </form></dialog>
 <input type="file" id="fotoWahl" accept=".jpg,.jpeg,image/jpeg" multiple hidden>
@@ -198,7 +212,7 @@ main{flex:1;display:flex;min-height:0}
 </script>
 <script>
 'use strict';
-const VERSION='0.4.0';
+const VERSION='0.5.0';
 const FORMAT='spektron-rundgang',FORMAT_VERSION=1;
 const APP_ORDNER='RundgangKit',DATEI='_Rundgang.json',VORHER='_Rundgang.vorher.json';
 const ORDNER_360='_360',ORDNER_360_ALT='360',ANSICHT_ORDNER='360 Ansichten';
@@ -609,6 +623,68 @@ function notizMenue(r,n,ev){
 function notizLoeschen(r,n){r.notizen=(r.notizen||[]).filter(x=>x.id!==n.id);if(!r.notizen.length)delete r.notizen;geaendert();melde('Notiz gelöscht.');}
 function notizZeigen(n){if(S.viewer)S.viewer.lookAt(zahl(n.pitch),zahl(n.yaw),S.viewer.getHfov(),500);}
 
+/* ---------- Proben aus PlanKit im Bild (nur gelesen) ----------
+   Lage aus dem Grundriss: Richtung = Winkel im Plan − Blickrichtung des Raums (wie die Pfeilvorschläge), Höhe aus Fläche,
+   Kamerahöhe und Entfernung (nur mit Maßstab im Plan). Eine Probe erscheint in dem ausgerichteten Raum, dessen Standort ihr
+   am nächsten ist (höchstens PROBE_WEIT_M Meter). r.proben={[id]:{yaw,pitch}|{aus:true}|{zeigen:true}} – Korrekturen je Raum. */
+const RAUMHOEHE=2.6,WANDHOEHE=1.3,PROBE_WEIT_M=8;
+const kamerahoehe=()=>{const h=+(S.rg&&S.rg.kamerahoehe);return h>=.3&&h<=4?h:1.6;};
+const normYaw=y=>((y%360)+540)%360-180;
+function standortIn(r,g){return{x:r.plan.x*g.pw/(r.plan.pw||g.pw),y:r.plan.y*g.ph/(r.plan.ph||g.ph)};}
+/** Lage einer Probe im Bild von Raum r aus (ohne Korrekturen). */
+function probeRechnen(r,g,p){
+  const st=standortIn(r,g),dx=p.x-st.x,dy=p.y-st.y,abst=Math.hypot(dx,dy),h=kamerahoehe();
+  const yaw=abst<1e-6?0:normYaw(Math.atan2(dy,dx)*180/Math.PI-r.plan.nord);
+  let pitch;
+  if(g.mpu){const d=Math.max(.25,abst*g.mpu),gr=180/Math.PI;
+    pitch=p.flaeche==='floor'?-Math.atan(h/d)*gr:p.flaeche==='ceiling'?Math.atan(Math.max(.2,RAUMHOEHE-h)/d)*gr:Math.atan((WANDHOEHE-h)/d)*gr;}
+  else pitch=p.flaeche==='floor'?-35:p.flaeche==='ceiling'?35:-5;
+  return{yaw:r2(yaw),pitch:r2(Math.max(-85,Math.min(85,pitch))),abst};
+}
+/** Proben in Raum r: [{p,yaw,pitch,fest}] plus die ausgeblendeten und die in der Nähe, die einem anderen Raum gehören. */
+function probenIn(r){
+  const leer={hier:[],aus:[],nah:[],grund:''};
+  if(!S.plan)return leer;
+  if(!r||!r.plan)return{...leer,grund:'standort'};
+  const g=geschoss(r.plan.g);if(!g)return{...leer,grund:'standort'};
+  if(!Number.isFinite(r.plan.nord))return{...leer,grund:'nord'};
+  if(!g.proben.length)return leer;
+  const weit=g.mpu?PROBE_WEIT_M/g.mpu:Math.max(g.pw,g.ph)*.25;
+  const andere=sichtbar().filter(x=>x!==r&&x.plan&&Number.isFinite(x.plan.nord)&&geschoss(x.plan.g)===g).map(x=>standortIn(x,g));
+  const fest=r.proben||{},hier=[],aus=[],nah=[];
+  for(const p of g.proben){const f=fest[p.id]||{},l=probeRechnen(r,g,p);
+    if(f.aus){aus.push({p});continue;}
+    const naechster=l.abst<=weit&&!andere.some(o=>Math.hypot(p.x-o.x,p.y-o.y)<l.abst-1e-6);
+    if(Number.isFinite(f.yaw)&&Number.isFinite(f.pitch))hier.push({p,yaw:f.yaw,pitch:f.pitch,fest:true});
+    else if(naechster||f.zeigen)hier.push({p,yaw:l.yaw,pitch:l.pitch});
+    else if(l.abst<=weit*1.5)nah.push({p});}
+  return{hier,aus,nah,grund:''};
+}
+function probeKurz(p){return (p.label||'Probe')+(p.typ?' · '+p.typ:'');}
+function probeHotspot(r,l){const p=l.p,b=p.b;
+  return{id:'probe-'+p.id,pitch:l.pitch,yaw:l.yaw,cssClass:'probe probe-'+p.form,
+    createTooltipFunc:div=>{div.dataset.id=p.id;const m=document.createElement('div');m.className='mark';m.style.background=b.farbe;m.textContent=p.label||'P';
+      const bl=document.createElement('div');bl.className='blase';bl.style.borderColor=b.farbe;const k=document.createElement('b');k.textContent='Probe '+probeKurz(p);
+      bl.append(k,[SURFACE_NAMES[p.flaeche],p.raum].filter(Boolean).join(' · ')+'\n'+(b.text?b.param+': '+b.text+'\n':'')+b.stufe);div.append(m,bl);div.title='';},
+    clickHandlerFunc:ev=>{ev&&ev.stopPropagation&&ev.stopPropagation();
+      if(S.modus==='bearbeiten'){probeMenue(r,l,ev);return;}
+      const d=document.querySelector(`#pano .probe[data-id="${CSS.escape(p.id)}"]`);if(d){const auf=!d.classList.contains('offen');document.querySelectorAll('#pano .probe.offen').forEach(x=>x.classList.remove('offen'));d.classList.toggle('offen',auf);}}};
+}
+/** Standort oder Blickrichtung geändert: Proben neu ins Bild rechnen (auch in den anderen Räumen – die Zuordnung zum nächsten Standort kann sich ändern). */
+function probenNeu(){if(S.viewer&&S.plan&&S.plan.geschosse.some(g=>g.proben.length))viewerNeu();}
+function probeFest(r,id,wert){const f=r.proben||(r.proben={});if(wert)f[id]=wert;else delete f[id];if(!Object.keys(f).length)delete r.proben;}
+function probeMenue(r,l,ev){
+  const m=$('menue'),p=l.p;m.textContent='';
+  m.append(el('b',{text:'Probe '+probeKurz(p)+(p.b.text?': '+p.b.text:'')}));
+  const knopf=(t,fn,kl)=>m.append(el('button',{type:'button',class:kl||null,onclick:()=>{menueZu();fn();}},t));
+  knopf('Verschieben (genau ins Bild klicken)',()=>{S.karte.modus=null;S.setzen={probe:p.id};setzenAnzeigen();});
+  if(l.fest)knopf('Lage wieder aus dem Plan',()=>{const {yaw,pitch,...rest}=(r.proben||{})[p.id]||{};probeFest(r,p.id,Object.keys(rest).length?rest:null);geaendert();melde('Lage kommt wieder aus dem Plan.');});
+  knopf('In diesem Raum ausblenden',()=>{probeFest(r,p.id,{...((r.proben||{})[p.id]||{}),aus:true});   // frühere Korrektur bleibt für „wieder zeigen“
+geaendert();melde(`Probe ${p.label} ist in „${r.titel}“ ausgeblendet.`);},'weg');
+  menueAn(ev,250,170);
+}
+function probeZeigen(l){if(S.viewer)S.viewer.lookAt(l.pitch,l.yaw,S.viewer.getHfov(),500);}
+
 /* ---------- Vorher/Nachher: zwei Ortstermine im selben Raum ----------
    r.vorher={raum:<id des früheren Stands>,versatz:<Grad>} – derselbe Blick im früheren Foto liegt bei yaw + versatz.
    Der frühere Raum erscheint nicht mehr im Rundgang (F8), nur noch hier. vergleichBauen steckt unverändert auch in der weitergegebenen Datei. */
@@ -720,7 +796,7 @@ function viewerNeu(blick){
   for(const r of v){
     const b=r.blick||{};
     scenes[r.id]={type:'equirectangular',panorama:S.urls.get(r.id),title:r.titel,yaw:zahl(b.yaw),pitch:zahl(b.pitch),hfov:zahl(b.hfov,100)||100,
-      hotSpots:[...r.durchgaenge.filter(d=>v.some(x=>x.id===zielVon(d.ziel))||S.modus==='bearbeiten').map(d=>durchgangHotspot(r,d)),...(r.notizen||[]).map(n=>notizHotspot(r,n))]};
+      hotSpots:[...r.durchgaenge.filter(d=>v.some(x=>x.id===zielVon(d.ziel))||S.modus==='bearbeiten').map(d=>durchgangHotspot(r,d)),...(r.notizen||[]).map(n=>notizHotspot(r,n)),...(S.probenAus?[]:probenIn(r).hier.map(l=>probeHotspot(r,l)))]};
   }
   if(blick)Object.assign(scenes[aktuell],{yaw:blick.yaw,pitch:blick.pitch,hfov:blick.hfov});
   S.aktuell=aktuell;
@@ -739,9 +815,10 @@ $('pano').addEventListener('pointerdown',e=>{druck={x:e.clientX,y:e.clientY};},t
 $('pano').addEventListener('pointerup',e=>{
   const d=druck;druck=null;if(!d||!S.setzen||!S.viewer)return;
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;
-  if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.notiz')||e.target.closest('.pnlm-controls-container')))return;
+  if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.notiz')||e.target.closest('.probe')||e.target.closest('.pnlm-controls-container')))return;
   const [pitch,yaw]=S.viewer.mouseEventToCoords(e),r=raum(S.aktuell);
   if(S.setzen.notiz){S.setzen=null;setzenAnzeigen();if(r)notizFormular(r,null,{yaw,pitch},e);return;}
+  if(S.setzen.probe){const id=S.setzen.probe;S.setzen=null;setzenAnzeigen();if(r){probeFest(r,id,{...((r.proben||{})[id]||{}),yaw:r2(yaw),pitch:r2(pitch)});geaendert();melde('Probe verschoben – gilt nur für dieses Foto.');}return;}
   if(S.setzen.verschieben){const n=r&&(r.notizen||[]).find(x=>x.id===S.setzen.verschieben);S.setzen=null;setzenAnzeigen();if(n){n.yaw=r2(yaw);n.pitch=r2(pitch);geaendert();melde('Notiz verschoben.');}return;}
   durchgangAnlegen(S.setzen.ziel,pitch,yaw);
 },true);
@@ -772,7 +849,7 @@ function setzenAnzeigen(){
   h.textContent='';
   const knopf=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;h.append(b);};
   const r=raum(S.aktuell);
-  if(S.setzen){h.append(S.setzen.notiz?'Klick jetzt im Bild auf die Stelle, zu der die Notiz gehört (Esc bricht ab)':S.setzen.verschieben?'Klick jetzt im Bild auf die neue Stelle der Notiz (Esc bricht ab)':`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“`+(S.setzen.vorschlag?' – oder übernimm den gestrichelten Vorschlag aus dem Plan':'')+' (Esc bricht ab)');
+  if(S.setzen){h.append(S.setzen.probe?'Klick jetzt im Bild auf die Stelle, an der die Probe genommen wurde (Esc bricht ab)':S.setzen.notiz?'Klick jetzt im Bild auf die Stelle, zu der die Notiz gehört (Esc bricht ab)':S.setzen.verschieben?'Klick jetzt im Bild auf die neue Stelle der Notiz (Esc bricht ab)':`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“`+(S.setzen.vorschlag?' – oder übernimm den gestrichelten Vorschlag aus dem Plan':'')+' (Esc bricht ab)');
     if(S.setzen.vorschlag)knopf('Vorschlag übernehmen',vorschlagUebernehmen);
     knopf('Abbrechen',()=>{S.setzen=null;setzenAnzeigen();});}
   else if(km==='standort'){h.append(`Klick im Plan (unten rechts) auf die Stelle, an der du „${r?r.titel:''}“ fotografiert hast (Esc bricht ab)`);knopf('Abbrechen',kartenModusEnde);}
@@ -807,6 +884,107 @@ $('bild').addEventListener('pointerdown',e=>{if(!e.target.closest('#menue')&&!e.
    nord = Winkel im Plan (Grad, im Uhrzeigersinn ab „rechts“), in den die Bildmitte bei yaw 0 zeigt → Blickrichtung = nord + yaw. */
 const PLANKIT_URL='../Probenplan/';   // wie in der Projektzentrale
 function mul(a,b){return [a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];}
+/* ================= Bewertung: aus PlanKit (src/results.ts) übernommen, wie GlasKit – dort ändern, hier mitändern ================= */
+const UNRATED='#c3ccd5',BELOW_LIMIT='#749bb5',NOT_DETECTED='#8b83a8',NOT_DETERMINED='#9d8975';
+function labNumber(raw){
+  const t=String(raw??'').trim().replace(/−/g,'-');
+  const match=t.match(/^([+-]?)([\d.,   ]+)([eE][+-]?\d+)?$/);if(!match)return NaN;
+  let body=match[2].trim();const exponent=match[3]||'';
+  if(/[   ]/.test(body)){
+    if(!/^\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?$/.test(body))return NaN;
+    body=body.replace(/[   ]/g,'').replace(',','.');
+  }else if(body.includes('.')&&body.includes(',')){
+    const decimal=body.lastIndexOf('.')>body.lastIndexOf(',')?'.':',',group=decimal==='.'?',':'.';
+    const parts=body.split(decimal);if(parts.length!==2||!/^\d+$/.test(parts[1])||!new RegExp('^\\d{1,3}(?:\\'+group+'\\d{3})+$').test(parts[0]))return NaN;
+    body=parts[0].split(group).join('')+'.'+parts[1];
+  }else if(/[.,]/.test(body)){
+    const parts=body.split(/[.,]/);
+    if(parts.length===2){if(!/^\d+$/.test(parts[0])||!/^\d+$/.test(parts[1])||(parts[1].length===3&&/^[1-9]\d{0,2}$/.test(parts[0])))return NaN;body=parts.join('.');}
+    else{if(!/^\d{1,3}([.,])\d{3}(?:\1\d{3})+$/.test(body))return NaN;body=parts.join('');}
+  }
+  const v=Number(match[1]+body+exponent);return Number.isFinite(v)?v:NaN;
+}
+function labQualifier(raw){
+  let t=String(raw??'').trim();if(t.startsWith('(')&&t.endsWith(')'))t=t.slice(1,-1).trim();
+  if(/^unter\s+BG$/i.test(t))return 'below';
+  if(/^n\.\s*n\.$/i.test(t))return 'notDetected';
+  if(/^n\.\s*b\.$/i.test(t))return 'notDetermined';
+  if(t.startsWith('<')){const limit=labNumber(t.slice(1));return Number.isFinite(limit)&&limit>=0?'below':'unrated';}
+  return Number.isFinite(labNumber(raw))?'measured':'unrated';
+}
+let nutzung='';
+function vdsScale(parameter,unit,usage){
+  if(!usage||!(/^(?:Summe|Σ)\s*16\s*EPA[-– ]PAK(?:\s.*)?$/i.test(parameter)))return;
+  const u=unit.replace(/μ/g,'µ').replace(/²/g,'2').replace(/\s+/g,'').toLowerCase();
+  const factor=({'µg/m2':1,'µg/100cm2':.01,'mg/m2':.001,'ng/m2':1000})[u];if(!factor)return;
+  const limit=(usage==='residential'?10:100)*factor;
+  const label=usage==='industrial'?'Industrie':nutzung==='Gesundheit & Labor'?'Gesundheit & Labor, Referenz < 10 µg/m²':'Wohn-/Büroräume';
+  return {name:`VdS 2357 · ${label} · Hintergrundreferenz`,cats:[{name:'unter Referenzwert',from:0,color:'#4caf50'},{name:'Referenzwert erreicht/überschritten',from:limit,color:'#e0453a'}]};
+}
+/* KORROSION-CHLORID v2 */
+const CHLORID_JE_UG_CM2={'µg/cm2':1,'mg/m2':10,'µg/m2':10000,'mg/cm2':.001,'µg/100cm2':100,'mg/dm2':.1};
+const chloridEinheit=unit=>CHLORID_JE_UG_CM2[unit.replace(/μ/g,'µ').replace(/²/g,'2').replace(/\s+/g,'').toLowerCase()];
+function chloridScale(parameter,unit){
+  const f=/^Chlorid\b/i.test(parameter.trim())?chloridEinheit(unit):undefined;if(!f)return;
+  return {name:'VdS 2357 · Chlorid · korrosionschemisch relevant 5–10 µg/cm²',cats:[{name:'unterhalb der korrosionschemisch relevanten Größenordnung',from:0,color:'#4caf50'},
+    {name:'im Bereich der korrosionschemisch relevanten Größenordnung',from:5*f,color:'#f0a030'},{name:'oberhalb der korrosionschemisch relevanten Größenordnung',from:10*f,color:'#e0453a',ueber:true}]};
+}
+const stufeErreicht=(c,v)=>c.ueber?v>c.from:v>=c.from;
+function vdsRegel(eigen,vds){
+  if(!vds.cats.some(c=>c.ueber)||eigen.cats.length!==vds.cats.length||eigen.cats.some((c,i)=>Number(c.from)!==vds.cats[i].from))return eigen;
+  return {...eigen,cats:eigen.cats.map((c,i)=>vds.cats[i].ueber?{...c,ueber:true}:c)};
+}
+const FLAECHE=/\/\s*(?:\d+\s*)?(?:c|d)?m\s*(?:2|²)\s*$/i;
+const SUMME=/^(?:Summe|Σ)\s*16\s*EPA[-– ]?PAK/i,CHLORID=/^Chlorid\b/i;
+const ASBEST=/asbest|chrysotil|amosit|krokydolith|tremolit|aktinolith|anthophyllit/i;
+const POSITIV=/nachgewiesen|positiv|enthalten|gefunden|^ja$|chrysotil|amosit|krokydolith|tremolit|aktinolith|anthophyllit/i,NEGATIV=/nicht|kein|negativ|n\.\s*n\.|^<|unter/i;
+const GEHALT=/^asbestgehalt\b/i,ART=/^asbest(?:art)?\b/i;
+function asbestBefund(werte){
+  const a=werte.filter(w=>ASBEST.test(w.p)&&!/^[-–—]?$/.test(w.r.trim()));if(!a.length)return null;
+  const teil=w=>GEHALT.test(w.p.trim())?`${w.r.trim()}${w.u.trim()&&/\d/.test(w.r)?` ${w.u.trim()}`:''}`:ART.test(w.p.trim())?w.r.trim():`${w.p.trim()}: ${w.r.trim()}`;
+  const sortiert=[...a.filter(w=>!GEHALT.test(w.p.trim())),...a.filter(w=>GEHALT.test(w.p.trim()))];
+  const gehaltPositiv=w=>{if(!GEHALT.test(w.p.trim())||!/\d/.test(w.r)||/^\s*</.test(w.r)||NEGATIV.test(w.r.trim()))return false;const n=labNumber(w.r.replace(/%/g,'').trim());return !Number.isFinite(n)||n>0;};   // abweichend von PlanKit: „0 %“ ist kein Nachweis
+  return {text:[...new Set(sortiert.map(teil))].join(' · '),gefunden:a.some(w=>(POSITIV.test(w.r.trim())&&!NEGATIV.test(w.r.trim()))||gehaltPositiv(w))};
+}
+const ASBEST_PARAM='Asbest';
+const ASBEST_SKALA={name:'Asbest laut Prüfbericht',cats:[{name:'kein Asbest nachgewiesen',from:0,color:'#4caf50'},{name:'Asbest nachgewiesen',from:1,color:'#ef9a9a'}]};
+function hauptwert(werte){
+  const w=werte||[],flaeche=c=>c.find(x=>FLAECHE.test(x.u))||c[0];
+  const summen=w.filter(x=>SUMME.test(x.p.trim()));if(summen.length){const exkl=summen.filter(x=>/exkl/i.test(x.p));return flaeche(exkl.length?exkl:summen);}
+  const cl=w.filter(x=>CHLORID.test(x.p.trim()));if(cl.length)return flaeche(cl);
+  const b=asbestBefund(w);if(b)return {p:ASBEST_PARAM,r:b.text.slice(0,40),u:''};
+  return undefined;
+}
+function rate(scale,value){if(!scale?.cats.length||!Number.isFinite(value)||value<0)return -1;let index=0;scale.cats.forEach((c,i)=>{if(i>0&&stufeErreicht(c,value))index=i;});return index;}
+function scaleFor(settings,parameter,unit){
+  if(parameter===ASBEST_PARAM&&!unit)return ASBEST_SKALA;
+  const key=`${parameter}|${unit}`,vds=(settings?.usage?vdsScale(parameter,unit,settings.usage):undefined)??chloridScale(parameter,unit);
+  if(vds){const eigen=settings?.vds?.[key];return eigen?vdsRegel(eigen,vds):vds;}
+  return settings?.scales?.[key];
+}
+const kurzParam=p=>p.replace(/^Summe 16 EPA-PAK.*$/i,'Σ16 EPA-PAK').replace(/^Chlorid\b.*$/i,'Chlorid');
+/** Bewertung einer Probe – immer „Automatisch – je Probenart“ (Hauptwert), wie ResultKits Ergebnisübersicht. */
+function bewerte(m,settings){
+  const werte=(m.lab?.werte||[]).filter(w=>w&&typeof w.p==='string'&&typeof w.r==='string').map(w=>({p:w.p,r:w.r,u:typeof w.u==='string'?w.u:''}));
+  const w=hauptwert(werte);
+  if(!w)return {farbe:UNRATED,stufe:m.lab?'kein bewerteter Wert':'noch kein Laborergebnis',gruppe:'ohne|'+(m.lab?'a':'b'),text:'',werte};
+  const scale=scaleFor(settings,w.p,w.u),text=`${w.r}${w.u&&/\d/.test(w.r)?' '+w.u:''}`,basis={text,param:kurzParam(w.p),skala:scale?.name||'',werte,w};   // „unter BG“ ohne Einheit (nicht „unter BG µg/m²“)
+  if(w.p===ASBEST_PARAM&&!w.u){const c=ASBEST_SKALA.cats[asbestBefund(werte)?.gefunden?1:0];return {...basis,farbe:c.color,stufe:c.name,gruppe:'Asbest|'+c.name,hoch:c.from===1};}
+  const q=labQualifier(w.r);
+  if(q==='below')return {...basis,farbe:BELOW_LIMIT,stufe:'unter BG (kein gemessener Nullwert)',gruppe:'q|unter BG'};
+  if(q==='notDetected')return {...basis,farbe:NOT_DETECTED,stufe:'nicht nachgewiesen (n. n.)',gruppe:'q|n. n.'};
+  if(q==='notDetermined')return {...basis,farbe:NOT_DETERMINED,stufe:'nicht bestimmt (n. b.)',gruppe:'q|n. b.'};
+  const i=rate(scale,labNumber(w.r));
+  if(i<0)return {...basis,farbe:UNRATED,stufe:scale?'nicht bewertbar':'ohne Bewertung (keine Skala im Projekt)',gruppe:'ohne|'+(scale?'c':'d')};
+  const c=scale.cats[i];return {...basis,farbe:c.color,stufe:c.name,gruppe:kurzParam(w.p)+'|'+c.name,hoch:i===scale.cats.length-1&&scale.cats.length>1};
+}
+/* Probenart wie PlanKit (model.ts) */
+const TYPES=[[/^pak\b/i,'PAK','circle'],[/^chlorid\b/i,'Chlorid','square'],[/^asbest\b/i,'Asbest','diamond'],[/^sonstige\b/i,'Sonstige','circle']];
+function typVon(m){if(m.typ)return String(m.typ);const a=String(m.lab?.art||'').trim();for(const [re,typ] of TYPES)if(re.test(a))return typ;return '';}
+function formVon(m){if(['circle','square','diamond'].includes(m.shape))return m.shape;const t=typVon(m);return (TYPES.find(x=>x[1]===t)||[])[2]||'circle';}
+const SURFACE_NAMES={ceiling:'Untersicht',wall:'Ansicht',floor:'Aufsicht',other:'Sonstige'};
+
+
 /** Wie GlasKit/PlanKit: Drehung und Zuschnitt aus plan.preparation. */
 function planMatrix(plan){
   const p=plan.preparation||{sourceWidth:plan.width,sourceHeight:plan.height,rotation:0,crop:{x:0,y:0,width:plan.width,height:plan.height}};
@@ -842,15 +1020,31 @@ async function planLesen(){
     if(Array.isArray(p.sheets)&&p.sheets.length){const akt=p.active??0;
       p.sheets.forEach((sh,i)=>liste.push({key:sh&&sh.id!=null?String(sh.id):'i'+i,name:sh&&sh.name||`Plan ${i+1}`,...(i===akt?{plan:p.plan,markers:p.markers}:{plan:sh&&sh.plan,markers:sh&&sh.markers})}));}
     else liste.push({key:'p',name:'Plan',plan:p.plan,markers:p.markers});
+    // Wie PlanKit/GlasKit: gibt es im Plan noch keine Ergebnis-Einstellungen, wählt die Nutzung des Projekts die VdS-Referenz vor.
+    await nutzungLesen();
+    const ausNutzung=['Wohnen','Büro','Öffentlich','Gesundheit & Labor'].includes(nutzung)?'residential':['Gewerbe/Industrie','Landwirtschaft'].includes(nutzung)?'industrial':undefined;
+    const settings=p.results&&typeof p.results==='object'?p.results:ausNutzung?{usage:ausNutzung,parameter:'*',scales:{}}:undefined;
     const gs=[];
     for(const x of liste){const pl=x.plan;
       if(!pl||typeof pl.data!=='string'||!/^data:image\//i.test(pl.data)||!(pl.width>0)||!(pl.height>0))continue;
       let bild;try{bild=await papierBauen(pl);}catch{continue;}
-      gs.push({key:x.key,name:x.name,pw:pl.width,ph:pl.height,bild,
-        proben:(Array.isArray(x.markers)?x.markers:[]).filter(m=>m&&m.kind!=='fire'&&Number.isFinite(m.x)&&Number.isFinite(m.y)).map(m=>({x:m.x,y:m.y}))});}
+      const k=pl.calibration,mpu=k&&k.units>0&&k.meters>0?k.meters/k.units:null;
+      gs.push({key:x.key,name:x.name,pw:pl.width,ph:pl.height,bild,mpu,
+        proben:(Array.isArray(x.markers)?x.markers:[]).filter(m=>m&&m.kind!=='fire'&&Number.isFinite(m.x)&&Number.isFinite(m.y)).map((m,i)=>probeAusMarker(m,i,settings))});}
     if(gs.length)S.plan={datei:f.name,geschosse:gs};
     else S.planFehler=`Im Plan „${f.name}“ ist kein Planbild.`;
   }catch(e){S.planFehler=(f?`Der Plan „${f.name}“ lässt sich nicht lesen: `:'Der Plan lässt sich nicht lesen: ')+(e&&e.message||e);}
+}
+async function nutzungLesen(){
+  nutzung='';
+  try{const o=await SO.ort(S.dir,'projekt'),d=o&&o.dir?o.dir:S.dir;const h=await d.getFileHandle('_Projekt.json');
+    const pj=JSON.parse(await (await h.getFile()).text());if(pj&&typeof pj.nutzung==='string')nutzung=pj.nutzung.trim();}catch{/* ohne Projektdaten */}
+}
+/** Eine Probe aus PlanKit – Kennung wie dort (m.id), sonst die Beschriftung. */
+function probeAusMarker(m,i,settings){
+  const label=String(m.label??'').trim().slice(0,12);
+  return{id:String(m.id??(label||'i'+i)),label,x:m.x,y:m.y,flaeche:['floor','wall','ceiling'].includes(m.surface)?m.surface:'other',
+    typ:typVon(m),form:formVon(m),raum:typeof m.raum==='string'?m.raum.trim().slice(0,60):'',b:bewerte(m,settings)};
 }
 /** Plan zu einem gespeicherten Schlüssel. „p“ (Plan ohne Blätter) passt auch auf das erste Blatt, wenn in PlanKit später Blätter dazukamen. */
 const geschoss=key=>S.plan&&(S.plan.geschosse.find(g=>g.key===key)||(key==='p'?S.plan.geschosse[0]:null))||null;
@@ -928,7 +1122,7 @@ $('karteC').addEventListener('click',e=>{
     if(px<0||py<0||px>g.pw||py>g.ph){melde('Bitte in den Plan klicken.');return;}
     const nord=r.plan&&geschoss(r.plan.g)===g&&Number.isFinite(r.plan.nord)?r.plan.nord:null;   // gleicher Plan: Ausrichtung bleibt gültig
     r.plan={g:g.key,x:r2(px),y:r2(py),pw:g.pw,ph:g.ph};if(nord!=null)r.plan.nord=nord;
-    S.karte.g=g.key;speichern();
+    S.karte.g=g.key;speichern();probenNeu();
     S.karte.modus=nord==null?'richtung':null;     // gleich weiter mit der Blickrichtung (darf man überspringen)
     setzenAnzeigen();karteZeigen();seiteFuellen();
     melde(`Standort von „${r.titel}“ gesetzt.`+(nord==null?' Jetzt noch die Blickrichtung – oder „Überspringen“.':''),6000);
@@ -938,7 +1132,7 @@ $('karteC').addEventListener('click',e=>{
     if(!hier){melde('Dieser Raum liegt auf einem anderen Plan – oben in der Karte den richtigen wählen.');return;}
     const dx=px-hier.x,dy=py-hier.y;if(Math.hypot(dx,dy)*L.s<10){melde('Bitte etwas weiter weg vom Standort klicken – auf die Stelle, auf die das Kreuz zeigt.');return;}
     let nord=Math.atan2(dy,dx)*180/Math.PI-S.viewer.getYaw();nord=((nord%360)+540)%360-180;
-    r.plan.nord=r2(nord);S.karte.modus=null;speichern();setzenAnzeigen();karteZeigen();seiteFuellen();
+    r.plan.nord=r2(nord);S.karte.modus=null;speichern();probenNeu();setzenAnzeigen();karteZeigen();seiteFuellen();
     melde(`Blickrichtung für „${r.titel}“ ausgerichtet. Der helle Kegel in der Karte zeigt jetzt, wohin du schaust.`,6000);
     return;}
   if(S.karte.modus)return;
@@ -1009,6 +1203,28 @@ window.ansichtRechnen=ansichtRechnen;   // für die Prüfung
 
 /* ---------- Seitenfeld ---------- */
 function el(tag,attr={},...kinder){const e=document.createElement(tag);for(const [k,v] of Object.entries(attr)){if(k==='onclick'||k==='onchange'||k==='oninput')e[k]=v;else if(k==='text')e.textContent=v;else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v);}e.append(...kinder.filter(x=>x!=null));return e;}
+/** Abschnitt „Proben aus PlanKit“ in der Seitenleiste. */
+function probenSeite(s,r,bearb){
+  const l=probenIn(r),zeile=(x,...knoepfe)=>el('div',{class:'pb','data-id':x.p.id,title:x.yaw!=null?'Im Bild zeigen':'',onclick:e=>{if(x.yaw!=null&&!e.target.closest('button'))probeZeigen(x);}},
+    el('i',{style:'background:'+x.p.b.farbe}),el('span',{text:probeKurz(x.p)+(x.p.b.text?' – '+x.p.b.text:'')+'\n'+x.p.b.stufe}),...knoepfe);
+  if(!bearb){
+    if(!l.hier.length)return;
+    s.append(el('h3',{text:'Proben hier'}),
+      el('label',{class:'haken'},el('input',{type:'checkbox',id:'probenAn',checked:!S.probenAus,onchange:e=>{S.probenAus=!e.target.checked;viewerNeu();}}),' Proben im Bild zeigen'));
+    for(const x of l.hier)s.append(zeile(x));
+    return;
+  }
+  s.append(el('h3',{text:'Proben aus PlanKit'}));
+  if(l.grund==='standort'){s.append(el('p',{class:'leise',id:'probenStand',text:'Erst den Standort im Plan setzen, dann erscheinen die Proben aus PlanKit an ihrer Stelle im Bild.'}));return;}
+  if(l.grund==='nord'){s.append(el('p',{class:'leise',id:'probenStand',text:'Erst die Blickrichtung ausrichten (oben), dann erscheinen die Proben aus PlanKit an ihrer Stelle im Bild.'}));return;}
+  const hoehe=el('input',{type:'number',id:'kamHoehe',min:'0.5',max:'3',step:'0.05',value:String(kamerahoehe()),style:'width:80px'});
+  hoehe.onchange=()=>{const h=+String(hoehe.value).replace(',','.');if(!(h>=.5&&h<=3)){hoehe.value=String(kamerahoehe());return;}S.rg.kamerahoehe=r2(h);geaendert();};
+  s.append(el('p',{class:'leise',id:'probenStand',text:l.hier.length?`${l.hier.length} Probe${l.hier.length===1?'':'n'} in diesem Bild – Farbe nach Laborergebnis wie in PlanKit. Liegt eine Probe nicht genau, im Bild anklicken → „Verschieben“.`:'In der Nähe dieses Standorts liegen im Plan keine Proben.'}),
+    el('div',{class:'reihe'},el('label',{for:'kamHoehe',class:'leise',text:'Kamerahöhe (m)'}),hoehe));
+  for(const x of l.hier)s.append(zeile(x,x.fest?el('span',{class:'marke',text:'von Hand'}):null));
+  for(const x of l.aus)s.append(zeile(x,el('button',{class:'btn klein',type:'button',title:'Wieder in diesem Bild zeigen',onclick:()=>{const {aus,...rest}=(r.proben||{})[x.p.id]||{};probeFest(r,x.p.id,Object.keys(rest).length?rest:null);geaendert();}},'wieder zeigen')));
+  for(const x of l.nah)s.append(zeile(x,el('button',{class:'btn klein',type:'button',title:'Die Probe liegt näher an einem anderen Standort – trotzdem auch hier zeigen',onclick:()=>{probeFest(r,x.p.id,{zeigen:true});geaendert();}},'auch hier zeigen')));
+}
 function seiteFuellen(){
   const s=$('seite');s.textContent='';
   if(!S.rg){s.append(el('p',{class:'leise',text:'Noch kein Projekt offen.'}));return;}
@@ -1045,8 +1261,9 @@ function seiteFuellen(){
       s.append(el('div',{class:'reihe'},
         el('button',{class:'btn klein',type:'button',id:'bStandort',title:'Danach im Plan auf die Stelle klicken, an der das Foto aufgenommen wurde',onclick:()=>kartenModus('standort')},r.plan?'Standort neu setzen':'Standort im Plan setzen'),
         r.plan&&g?el('button',{class:'btn klein',type:'button',id:'bRichtung',title:'Damit die Karte zeigt, wohin man gerade schaut',onclick:()=>kartenModus('richtung')},'Blickrichtung ausrichten'):null,
-        r.plan?el('button',{class:'btn klein',type:'button',id:'bPlanWeg',onclick:()=>{delete r.plan;speichern();seiteFuellen();}},'aus dem Plan nehmen'):null));
+        r.plan?el('button',{class:'btn klein',type:'button',id:'bPlanWeg',onclick:()=>{delete r.plan;speichern();probenNeu();seiteFuellen();}},'aus dem Plan nehmen'):null));
     }
+    if(S.plan)probenSeite(s,r,true);
     s.append(el('h3',{text:'Notizen in diesem Raum'}));
     s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bNotiz',title:'Danach ins Bild klicken: Befund, Messwert oder Notiz an genau dieser Stelle',onclick:()=>{S.karte.modus=null;S.setzen={notiz:true};menueZu();setzenAnzeigen();karteZeigen();}},'+ Notiz setzen')));
     if(!(r.notizen||[]).length)s.append(el('p',{class:'leise',text:'Noch keine. Zum Beispiel Rußspuren, Schäden oder Messwerte direkt im Bild markieren.'}));
@@ -1085,6 +1302,7 @@ function seiteFuellen(){
     s.append(el('h3',{text:'Notizen hier'}));
     for(const n of r.notizen)s.append(el('div',{class:'nz','data-id':n.id,title:'Im Bild zeigen',onclick:()=>notizZeigen(n)},el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:NOTIZ_ART[n.art].name+': '+notizText(n)})));
   }
+  if(!bearb&&r&&S.plan)probenSeite(s,r,false);
   s.append(el('h3',{text:bearb?'Alle Räume (Reihenfolge, ein-/ausblenden)':'Räume'}));
   if(bearb&&S.rg.raeume.length>1&&!S.demo)s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bZeit',title:'Ordnet die Räume so, wie sie vor Ort fotografiert wurden (Uhrzeit aus dem Foto). Ändert nur die Reihenfolge.',onclick:()=>nachZeitSortieren()},'Nach Aufnahmezeit sortieren')));
   const liste=bearb?S.rg.raeume:v;
@@ -1199,7 +1417,11 @@ async function beispielZeigen(){
   rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],notizen:[{id:'n1',art:'befund',text:'Rußfahne über der Tür (Beispiel)',yaw:-8,pitch:24}],kopie:{},plan:{g:'p',x:260,y:300,pw:1000,ph:600,nord:0}},
              {id:'r2',titel:'Flur (Beispiel)',datei:'Flur.jpg',blick:{yaw:180,pitch:0,hfov:100},durchgaenge:[{id:'d2',ziel:'r1',pitch:-2,yaw:-90}],kopie:{},plan:{g:'p',x:740,y:300,pw:1000,ph:600,nord:-90}}];
   S.rg=rg;
-  S.plan={datei:'Beispiel',geschosse:[{key:'p',name:'Plan',pw:1000,ph:600,bild:beispielPlan(),proben:[{x:120,y:110},{x:400,y:470},{x:860,y:140}]}]};
+  const bsp={usage:'residential',parameter:'*',scales:{}};
+  S.plan={datei:'Beispiel',geschosse:[{key:'p',name:'Plan',pw:1000,ph:600,mpu:.01,bild:beispielPlan(),proben:[
+    {id:'s1',label:'P1',x:120,y:110,surface:'ceiling',lab:{art:'PAK',werte:[{p:'Summe 16 EPA-PAK',r:'48',u:'µg/m²'}]}},
+    {id:'s2',label:'P2',x:400,y:470,surface:'wall',lab:{art:'Chlorid',werte:[{p:'Chlorid',r:'3,2',u:'µg/cm²'}]}},
+    {id:'s3',label:'P3',x:860,y:140,surface:'floor',typ:'PAK'}].map((m,i)=>probeAusMarker(m,i,bsp))}]};
   const b1=await beispielBild('Küche','#e9d9c0',.5),b2=await beispielBild('Flur','#d5e2ee',.25);
   S.urls.set('r1',URL.createObjectURL(b1));S.urls.set('r2',URL.createObjectURL(b2));S.vorschau.set('r1',S.urls.get('r1'));S.vorschau.set('r2',S.urls.get('r2'));
   rundgangZeigen();
@@ -1216,6 +1438,12 @@ const NOTIZ_CSS=`.notiz{width:26px;height:26px;cursor:pointer}
 .notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}
 .notiz .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
 .notiz:hover .blase,.notiz.offen .blase{display:block}`;
+const PROBE_CSS=`.probe{width:28px;height:28px;cursor:pointer}
+.probe .mark{min-width:28px;height:28px;box-sizing:border-box;padding:0 4px;border:2px solid #fff;color:#fff;font:700 12px/24px "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.55);text-shadow:0 0 3px rgba(0,0,0,.7);white-space:nowrap;transform:translateX(calc(14px - 50%))}
+.probe-circle .mark{border-radius:14px}.probe-square .mark{border-radius:3px}.probe-diamond .mark{border-radius:3px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);min-width:32px;height:32px;line-height:28px;margin-top:-2px}
+.probe .blase{position:absolute;left:34px;top:-3px;background:#fff;color:#21303e;border-left:5px solid #888;padding:5px 9px;border-radius:6px;font:13px/1.35 "Segoe UI",system-ui,sans-serif;white-space:pre-wrap;width:max-content;max-width:280px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.probe .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
+.probe:hover .blase,.probe.offen .blase{display:block}`;
 async function weitergabeBauen(opt={}){
   const mitNotizen=opt.notizen!==false;
   const v=sichtbar();const raeume=[];
@@ -1224,6 +1452,7 @@ async function weitergabeBauen(opt={}){
     const e={id:r.id,titel:r.titel,bild:await blobZuDataUrl(blob),blick:r.blick,durchgaenge:r.durchgaenge.filter(d=>v.some(x=>x.id===zielVon(d.ziel))).map(d=>({ziel:zielVon(d.ziel),pitch:d.pitch,yaw:d.yaw}))};
     const vor=vorherVon(r);
     if(vor)e.vorher={bild:await blobZuDataUrl(await (await fetch(S.urls.get(vor.id))).blob()),titel:vor.titel,stand:standText(vor),versatz:zahl(r.vorher.versatz),standNach:standText(r)};
+    if(opt.proben===true){const l=probenIn(r).hier;if(l.length)e.proben=l.map(x=>({label:x.p.label,titel:'Probe '+probeKurz(x.p),text:[SURFACE_NAMES[x.p.flaeche],x.p.raum].filter(Boolean).join(' · ')+'\n'+(x.p.b.text?x.p.b.param+': '+x.p.b.text+'\n':'')+x.p.b.stufe,farbe:x.p.b.farbe,form:x.p.form,yaw:x.yaw,pitch:x.pitch}));}
     if(mitNotizen&&(r.notizen||[]).length)e.notizen=r.notizen.map(n=>({art:n.art,name:NOTIZ_ART[n.art].name,zeichen:NOTIZ_ART[n.art].zeichen,text:notizText(n),yaw:n.yaw,pitch:n.pitch}));
     const g=r.plan&&geschoss(r.plan.g);
     if(g){const p=kartePunkte(g).find(x=>x.id===r.id);if(p)e.plan={g:g.key,x:r2(p.x),y:r2(p.y),...(Number.isFinite(p.nord)?{nord:p.nord}:{})};}
@@ -1258,6 +1487,7 @@ html,body{height:100%;margin:0;font-family:"Segoe UI",system-ui,sans-serif;backg
 .pnlm-controls-container{top:56px}
 .pnlm-panorama-info{display:none!important}
 ${NOTIZ_CSS}
+${PROBE_CSS}
 ${VG_CSS}
 #vgKnopf{position:absolute;right:12px;top:56px;z-index:3;border:1px solid rgba(255,255,255,.5);background:rgba(20,30,45,.85);color:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;display:none}
 #vergleich{display:none}#vergleich.vg{display:block}
@@ -1280,7 +1510,9 @@ var scenes={};D.raeume.forEach(function(r){var b=r.blick||{};scenes[r.id]={type:
   hotSpots:r.durchgaenge.map(function(d){return{pitch:d.pitch,yaw:d.yaw,cssClass:'durchgang',clickHandlerFunc:function(){v.loadScene(d.ziel);},
     createTooltipFunc:function(div){var k=document.createElement('div');k.className='kreis';k.textContent='\\u279c';var s=document.createElement('div');s.className='schild';s.textContent=titel[d.ziel];div.appendChild(k);div.appendChild(s);}};}).concat((r.notizen||[]).map(function(n){var ich;return{pitch:n.pitch,yaw:n.yaw,cssClass:'notiz notiz-'+n.art,
     clickHandlerFunc:function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var auf=!ich.classList.contains('offen');[].forEach.call(document.querySelectorAll('.notiz.offen'),function(x){x.classList.remove('offen');});if(auf)ich.classList.add('offen');},
-    createTooltipFunc:function(div){ich=div;var p=document.createElement('div');p.className='punkt';p.textContent=n.zeichen;var b=document.createElement('div');b.className='blase';var k=document.createElement('b');k.textContent=n.name;b.appendChild(k);b.appendChild(document.createTextNode(n.text));div.appendChild(p);div.appendChild(b);}};}))};});
+    createTooltipFunc:function(div){ich=div;var p=document.createElement('div');p.className='punkt';p.textContent=n.zeichen;var b=document.createElement('div');b.className='blase';var k=document.createElement('b');k.textContent=n.name;b.appendChild(k);b.appendChild(document.createTextNode(n.text));div.appendChild(p);div.appendChild(b);}};})).concat((r.proben||[]).map(function(n){var ich;return{pitch:n.pitch,yaw:n.yaw,cssClass:'probe probe-'+n.form,
+    clickHandlerFunc:function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var auf=!ich.classList.contains('offen');[].forEach.call(document.querySelectorAll('.probe.offen'),function(x){x.classList.remove('offen');});if(auf)ich.classList.add('offen');},
+    createTooltipFunc:function(div){ich=div;var m=document.createElement('div');m.className='mark';m.style.background=n.farbe;m.textContent=n.label||'P';var b=document.createElement('div');b.className='blase';b.style.borderColor=n.farbe;var k=document.createElement('b');k.textContent=n.titel;b.appendChild(k);b.appendChild(document.createTextNode(n.text));div.appendChild(m);div.appendChild(b);}};}))};});
 var v=pannellum.viewer('pano',{default:{firstScene:D.start,sceneFadeDuration:500,autoLoad:true,compass:false,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',bylineLabel:''}},scenes:scenes});
 ${sichererWechsel.toString()}
 sichererWechsel(v);
@@ -1328,10 +1560,11 @@ document.getElementById('kg').onclick=function(){kk.classList.toggle('gross');le
 /** Vor dem Weitergeben fragen, was mit hinein soll – nur wenn es etwas zu wählen gibt. */
 function weitergeben(){
   const v=sichtbar();if(!v.length)return;
-  const notizen=v.some(r=>(r.notizen||[]).length);
-  if(!notizen){weitergebenJetzt({});return;}
-  const d=$('wgDialog');$('wgNotizen').checked=true;
-  d.onclose=()=>{if(d.returnValue==='ja')weitergebenJetzt({notizen:$('wgNotizen').checked});};
+  const notizen=v.some(r=>(r.notizen||[]).length),proben=v.some(r=>probenIn(r).hier.length);
+  if(!notizen&&!proben){weitergebenJetzt({});return;}
+  const d=$('wgDialog');$('wgNotizen').checked=true;$('wgProben').checked=false;   // F5: Proben nur auf ausdrücklichen Wunsch
+  $('wgNotizenZeile').hidden=!notizen;$('wgProbenZeile').hidden=!proben;
+  d.onclose=()=>{if(d.returnValue==='ja')weitergebenJetzt({notizen:notizen&&$('wgNotizen').checked,proben:proben&&$('wgProben').checked});};
   d.returnValue='';d.showModal();
 }
 async function weitergebenJetzt(opt){

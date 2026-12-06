@@ -13,6 +13,26 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.5.0 (05.12.2026) – Proben aus PlanKit im Bild
+
+Plan: `claude/rundgangkit-ausbau-plan.md`, Punkt 3 (F5–F7 wie empfohlen). Noch nicht mit echten X4-Air-Fotos geprüft.
+
+- Die Proben aus der PlanKit-Datei erscheinen **im 360°-Bild** an ihrer Stelle, gefärbt nach dem Laborergebnis – dieselbe Bewertung
+  wie PlanKit/GlasKit/ResultKit („Automatisch – je Probenart“: Σ16 EPA-PAK nach VdS 2357 je Nutzung, Chlorid 5–10 µg/cm², Asbest
+  laut Prüfbericht). Ohne Ergebnis grau, „noch kein Laborergebnis“ (F7). Form wie in PlanKit (PAK rund, Chlorid eckig, Asbest Raute).
+- **Lage:** nur in Räumen mit Standort *und* Blickrichtung im Plan. Richtung = Winkel im Plan − Blickrichtung (wie die Pfeilvorschläge),
+  Höhe aus der Fläche (Aufsicht = Boden, Untersicht = Decke 2,6 m, Ansicht = Wand 1,3 m), der **Kamerahöhe** (Vorgabe 1,60 m,
+  änderbar in Bearbeiten, F6, gespeichert als `kamerahoehe`) und der Entfernung (nur mit Maßstab im Plan, sonst feste Winkel).
+  Eine Probe erscheint in dem Raum, dessen Standort ihr am nächsten ist (höchstens 8 m bzw. ¼ der Planseite).
+- **Korrekturen je Raum** (`proben: {[PlanKit-id]: {yaw,pitch} | {aus:true} | {zeigen:true}}`): im Bild anklicken → „Verschieben“,
+  „In diesem Raum ausblenden“, „Lage wieder aus dem Plan“; in der Spalte „wieder zeigen“ und „auch hier zeigen“ (für Proben in der Nähe,
+  die näher an einem anderen Standort liegen). Die PlanKit-Datei wird nie verändert.
+- Ansehen: Liste „Proben hier“ mit Ergebnis, Haken „Proben im Bild zeigen“; Blase mit Fläche, Raum, Hauptwert und Stufe.
+- **Weitergabe:** zweiter Haken „Proben und Laborergebnisse im Bild“, **Vorgabe aus** (F5). Ohne Haken steht kein Ergebnis in der Datei.
+- Bewertungscode aus PlanKit `src/results.ts` übernommen (wie GlasKit) – dort ändern, hier mitändern.
+
+![Proben im Bild](docs/proben.png)
+
 ## 0.4.0 (05.12.2026) – Vorher/Nachher
 
 Plan: `claude/rundgangkit-ausbau-plan.md`, Punkt 4 (F8, F9 wie empfohlen).
