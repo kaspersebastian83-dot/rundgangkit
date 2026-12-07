@@ -597,6 +597,15 @@ const schritt=t=>console.log('✓ '+t);
   assert.equal(await page.evaluate(id=>S.viewer.getConfig().panorama===S.textur.get(id).url,KR),true,'Anzeige zeigt nicht das verpixelte Bild');
   assert.equal(await page.locator('#pano .pixmarke').count(),1);
   await page.click('.nz[data-id="v1"] button[title="Größer"]');await page.waitForFunction(id=>raum(id).verpixeln[0].groesse===10,KR);
+  // Solange das verpixelte Bild fehlt (z. B. gleich nach dem Öffnen), zeigt die Anzeige nie das unbearbeitete Bild
+  assert.equal(await page.evaluate(id=>{const r=raum(id),t=S.textur.get(id);S.textur.delete(id);const u=texturUrl(r);S.textur.set(id,t);return u!==S.urls.get(id)&&u.startsWith('data:image/jpeg');},KR),true,'unverpixeltes Bild als Ersatz');
+  // Nahe am Pol (Decke): die ganze Kugelkappe wird verpixelt, nicht nur ein Streifen
+  const polRest=await page.evaluate(()=>{const w=1024,h=512,img=new ImageData(w,h);for(let i=0;i<img.data.length;i+=4){img.data[i]=(i*7919)%251;img.data[i+1]=(i*104729)%241;img.data[i+2]=(i*1299709)%239;img.data[i+3]=255;}
+    const vor=new Uint8ClampedArray(img.data),G=Math.PI/180,p={yaw:40,pitch:85,groesse:30};bildPatchen(img,{verpixeln:[p]},null);
+    let innen=0,gleich=0;for(let v=0;v<h;v++)for(let u=0;u<w;u++){const lat=(90-(v+.5)/h*180)*G,lon=((u+.5)/w-.5)*2*Math.PI;
+      if(Math.sin(lat)*Math.sin(p.pitch*G)+Math.cos(lat)*Math.cos(p.pitch*G)*Math.cos(lon-p.yaw*G)<Math.cos(p.groesse*G))continue;innen++;const i=(v*w+u)*4;if(img.data[i]===vor[i]&&img.data[i+1]===vor[i+1])gleich++;}
+    return gleich/innen;});
+  assert.ok(polRest<.02,'am Pol unverpixelte Bildpunkte: '+polRest);
   // Logo am Boden
   await page.check('#logoAn');await page.waitForFunction(()=>S.rg.logo&&S.rg.logo.an&&document.getElementById('logoGroesse'));
   await page.evaluate(()=>texturenAuffrischen());await page.waitForFunction(id=>{const t=S.textur.get(id);return t&&t.url&&t.key.endsWith('|24')&&S.viewer.isLoaded();},KR);

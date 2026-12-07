@@ -735,8 +735,11 @@ function bildPatchen(img,r,scheibe){
     const sum=new Map(),wo=[];
     for(let v=v1;v<=v2;v++){
       const lat=(90-(v+.5)/h*180)*G,cl=Math.cos(lat),sl=Math.sin(lat);
-      const halb=cl<.03||g/cl>=170?Math.floor(w/2):Math.ceil(Math.min(180,g/cl*1.2)/360*w)+2,bu=Math.max(1,Math.round(block/Math.max(cl,.1)));
-      for(let k=-halb;k<=halb;k++){
+      // Breite der Kugelkappe in dieser Zeile: cos(Δlon) ≥ (cos g − sin lat·sin lat0)/(cos lat·cos lat0); über einen Pol: ganze Zeile
+      const nenner=cl*cl0,grenze=nenner<1e-9?-2:(cg-sl*sl0)/nenner;if(grenze>1)continue;
+      const voll=grenze<=-1,halb=voll?0:Math.min(Math.floor(w/2),Math.ceil(Math.acos(grenze)/(2*Math.PI)*w)+2),bu=Math.max(1,Math.round(block/Math.max(cl,.1)));
+      const k1=voll?-Math.floor(w/2):-halb,k2=voll?Math.ceil(w/2)-1:Math.min(halb,Math.ceil(w/2)-1);
+      for(let k=k1;k<=k2;k++){
         const ku=uc+k,u=((ku%w)+w)%w,lon=((u+.5)/w-.5)*2*Math.PI;
         if(sl*sl0+cl*cl0*Math.cos(lon-lon0)<cg)continue;
         const key=Math.floor(v/block)*100003+Math.floor(ku/bu),i=(v*w+u)*4;let s=sum.get(key);if(!s)sum.set(key,s=[0,0,0,0]);
@@ -755,23 +758,36 @@ async function texturBlob(r){
   const key=texturSchluessel(r),t=S.textur.get(r.id);
   if(!key)return await (await fetch(S.urls.get(r.id))).blob();
   if(t&&t.key===key)return t.blob||await t.laeuft;
-  const e={key,blob:null,url:null};
+  const e={key,blob:null,url:null,alt:t&&(t.url||t.alt)||null,altKey:t&&(t.url?t.key:t.altKey)||''};
   e.laeuft=(async()=>{const bmp=await createImageBitmap(await (await fetch(S.urls.get(r.id))).blob()),c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;
     const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0);if(bmp.close)bmp.close();
     const img=x.getImageData(0,0,c.width,c.height);bildPatchen(img,r,logoGrad()?await logoScheibeHolen():null);x.putImageData(img,0,0);
     return await new Promise((ok,nein)=>c.toBlob(b=>b?ok(b):nein(Error('JPG ließ sich nicht erzeugen.')),'image/jpeg',.9));})();
   S.textur.set(r.id,e);
   try{e.blob=await e.laeuft;}catch(err){if(S.textur.get(r.id)===e)S.textur.delete(r.id);throw err;}
-  if(S.textur.get(r.id)===e){e.url=URL.createObjectURL(e.blob);if(t&&t.url)URL.revokeObjectURL(t.url);}
+  if(S.textur.get(r.id)===e){e.url=URL.createObjectURL(e.blob);if(e.alt)URL.revokeObjectURL(e.alt);e.alt=null;}
   return e.blob;
 }
-function texturUrl(r){const key=texturSchluessel(r),t=key&&S.textur.get(r.id);return t&&t.key===key&&t.url?t.url:S.urls.get(r.id);}
+/** Was die Anzeige zeigt. Muss ein Raum verpixelt werden, nie das unbearbeitete Bild: bis das bearbeitete fertig ist, der
+    letzte bearbeitete Stand (beim Ändern) oder eine graue Fläche („wird vorbereitet“) – auch wenn das Rechnen scheitert. */
+let texturWarten=null;
+function texturUrl(r){
+  const key=texturSchluessel(r);if(!key)return S.urls.get(r.id);
+  const t=S.textur.get(r.id);if(t&&t.key===key&&t.url)return t.url;
+  const pix=!!(r.verpixeln&&r.verpixeln.length),alt=t&&(t.url?{url:t.url,key:t.key}:t.alt?{url:t.alt,key:t.altKey}:null);
+  if(alt&&(!pix||!alt.key.startsWith('|')))return alt.url;   // früherer Stand nur, wenn er schon verpixelt war
+  if(!pix)return S.urls.get(r.id);   // nur das Logo: Original zeigen, bis es fertig ist
+  if(!texturWarten){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#5b6470';x.fillRect(0,0,512,256);
+    x.fillStyle='#e8ebef';x.font='600 13px "Segoe UI",system-ui,sans-serif';x.textAlign='center';x.fillText('Bild wird vorbereitet (verpixeln) …',256,132);texturWarten=c.toDataURL('image/jpeg',.8);}
+  return texturWarten;
+}
 /** Nach jeder Änderung: fehlende bearbeitete Bilder rechnen (im Hintergrund), dann die Anzeige neu aufbauen. */
 function texturenAuffrischen(){
   if(S.texturLauf){S.texturNochmal=true;return S.texturLauf;}
   S.texturLauf=(async()=>{let neu=false;
     do{S.texturNochmal=false;
-      for(const r of S.rg?S.rg.raeume:[]){if(!S.urls.has(r.id))continue;const key=texturSchluessel(r),t=S.textur.get(r.id);
+      const liste=S.rg?[...S.rg.raeume].sort((a,b)=>(b.id===S.aktuell)-(a.id===S.aktuell)):[];   // der sichtbare Raum zuerst
+      for(const r of liste){if(!S.urls.has(r.id))continue;const key=texturSchluessel(r),t=S.textur.get(r.id);
         if(!key){if(t){if(t.url)URL.revokeObjectURL(t.url);S.textur.delete(r.id);neu=true;}continue;}
         if(t&&t.key===key&&t.url)continue;
         try{await texturBlob(r);neu=true;}catch(e){melde('Bild bearbeiten ging nicht: '+(e&&e.message||e),8000);}}
