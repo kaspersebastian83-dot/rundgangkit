@@ -1,0 +1,29 @@
+{
+  "title": "Virtual Tour",
+  "firstScene": "sample-kitchen",
+  "scenes": [
+    {
+      "links": [
+        {
+          "id": "lmxat3yam",
+          "target": "sample-living-room",
+          "pitch": 12.22,
+          "yaw": 1.16
+        }
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "id": "sample-kitchen",
+      "title": "Sample kitchen",
+      "image": "panos/sample-kitchen.png"
+    },
+    {
+      "links": [],
+      "yaw": 0,
+      "pitch": 0,
+      "id": "sample-living-room",
+      "title": "Sample living room",
+      "image": "panos/sample-living-room.png"
+    }
+  ]
+}
