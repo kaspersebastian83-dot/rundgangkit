@@ -109,9 +109,9 @@ main{flex:1;display:flex;min-height:0}
 /* Notizen im Bild (gleiche Regeln stecken in der weitergegebenen Datei) */
 .notiz{width:26px;height:26px;cursor:pointer}
 .notiz .punkt{width:26px;height:26px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 14px/22px "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
-.notiz-befund .punkt{background:#c0392b}.notiz-messwert .punkt{background:#2f6fb3}.notiz-notiz .punkt{background:#d49a00}
+.notiz-befund .punkt{background:#c0392b}.notiz-messwert .punkt{background:#2f6fb3}.notiz-notiz .punkt{background:#d49a00}.notiz-karte .punkt{background:#13857a}
 .notiz .blase{position:absolute;left:32px;top:-3px;background:#fff;color:#21303e;border-left:4px solid #888;padding:5px 9px;border-radius:6px;font:13px/1.35 "Segoe UI",system-ui,sans-serif;white-space:pre-wrap;width:max-content;max-width:260px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
-.notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}
+.notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}.notiz-karte .blase{border-color:#13857a}
 .notiz .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
 .notiz:hover .blase,.notiz.offen .blase{display:block}
 .probe{width:28px;height:28px;cursor:pointer}
@@ -160,6 +160,10 @@ main{flex:1;display:flex;min-height:0}
 #bFoto{position:absolute;right:12px;top:12px;z-index:4;background:rgba(255,255,255,.94)}
 #bVergleich{position:absolute;right:190px;top:12px;z-index:4;background:rgba(255,255,255,.94)}
 [hidden]{display:none!important}
+.pixmarke{width:44px;height:44px;border:2px dashed #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.pixmarke span{transform:translateY(20px);background:rgba(14,24,38,.85);color:#fff;font-size:11px;padding:1px 6px;border-radius:5px;white-space:nowrap}
+#menue .kartenteil{display:flex;flex-direction:column}
+#menue .mliste{display:flex;flex-direction:column;gap:3px;margin:2px 0 4px}#menue .mz{display:flex;align-items:center;gap:6px;font-size:12px}#menue .mz span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:760px){#karte{width:180px}main{flex-direction:column}#seite{width:auto;height:38%;border-left:0;border-top:1px solid var(--line2)}#projekt{display:none}}
 </style>
 </head>
@@ -212,8 +216,8 @@ main{flex:1;display:flex;min-height:0}
 </script>
 <script>
 'use strict';
-const VERSION='0.5.0';
-const FORMAT='spektron-rundgang',FORMAT_VERSION=1;
+const VERSION='0.6.0';
+const FORMAT='spektron-rundgang',FORMAT_VERSION=2;   // 2: Info-Karten (ältere Fassungen würden sie beim Speichern verlieren)
 const APP_ORDNER='RundgangKit',DATEI='_Rundgang.json',VORHER='_Rundgang.vorher.json';
 const ORDNER_360='_360',ORDNER_360_ALT='360',ANSICHT_ORDNER='360 Ansichten';
 const MAX_BREITE=4096;          // Arbeitskopie: höchstens 4096 × 2048 (das schaffen fast alle Grafikkarten, Handys und Remote Desktop)
@@ -247,6 +251,9 @@ const S={
   planFehler:null,
   karte:{offen:true,gross:false,g:null,modus:null,lage:null},   // modus: 'standort' | 'richtung'
   altPfade:new Set(),
+  textur:new Map(),     // raumId → {key,blob,url}: Bild mit Verpixelung/Logo (nur im Speicher)
+  medienUrls:new Map(), // Pfad unter „Fotos“ → Objekt-URL (Info-Karten)
+  medien:null,          // Liste der Fotos/Videos unter „Fotos“ (für das Karten-Formular)
   speichernTimer:null,gespeichertUm:null,speicherFehler:null
 };
 
@@ -269,24 +276,27 @@ async function dateiFinden(dir,name){try{return await dir.getFileHandle(name);}c
 async function schreibe(dir,name,inhalt){const fh=await dir.getFileHandle(name,{create:true}),w=await fh.createWritable();try{await w.write(inhalt);await w.close();}catch(e){try{await w.abort();}catch{}throw e;}return fh;}
 
 /* ---------- Rundgang-Datei ---------- */
-function leererRundgang(){return{format:FORMAT,version:FORMAT_VERSION,app:'RundgangKit '+VERSION,projekt:S.nr||'',geaendert:null,zaehler:{raum:0,durchgang:0,notiz:0},start:null,raeume:[]};}
+function leererRundgang(){return{format:FORMAT,version:FORMAT_VERSION,app:'RundgangKit '+VERSION,projekt:S.nr||'',geaendert:null,zaehler:{raum:0,durchgang:0,notiz:0,pix:0},start:null,raeume:[]};}
 /** Gelesene Datei prüfen und in die bekannte Form bringen. Unbekannte Felder bleiben erhalten. */
 function rundgangPruefen(o){
   if(!o||typeof o!=='object'||o.format!==FORMAT)throw Error('Die Datei „'+DATEI+'“ ist keine RundgangKit-Datei.');
   if(typeof o.version!=='number'||o.version>FORMAT_VERSION)throw Error('Die Rundgang-Datei stammt aus einer neueren RundgangKit-Fassung. Bitte RundgangKit neu laden (Strg + F5).');
   o.zaehler=o.zaehler&&typeof o.zaehler==='object'?o.zaehler:{};
   o.raeume=Array.isArray(o.raeume)?o.raeume.filter(r=>r&&typeof r.id==='string'&&typeof r.datei==='string'):[];
-  let maxR=0,maxD=0,maxN=0;
+  let maxR=0,maxD=0,maxN=0,maxP=0;
+  if(o.logo&&typeof o.logo==='object')o.logo={an:!!o.logo.an,groesse:zahl(o.logo.groesse,24)};else delete o.logo;
   for(const r of o.raeume){
     r.titel=String(r.titel||titelAusDatei(r.datei));r.blick=r.blick&&typeof r.blick==='object'?r.blick:{yaw:0,pitch:0,hfov:100};
     r.durchgaenge=Array.isArray(r.durchgaenge)?r.durchgaenge.filter(d=>d&&typeof d.id==='string'&&typeof d.ziel==='string'):[];
     if(!(r.vorher&&typeof r.vorher==='object'&&typeof r.vorher.raum==='string'&&r.vorher.raum!==r.id))delete r.vorher;
     if(Array.isArray(r.notizen)){r.notizen=r.notizen.filter(n=>n&&typeof n.id==='string'&&NOTIZ_ART[n.art]);if(!r.notizen.length)delete r.notizen;}else delete r.notizen;
+    for(const n of r.notizen||[])if(n.art==='karte'){n.medien=Array.isArray(n.medien)?n.medien.filter(m=>m&&typeof m.pfad==='string'&&(m.typ==='foto'||m.typ==='video')):[];if(!n.medien.length)delete n.medien;}
+    if(Array.isArray(r.verpixeln)){r.verpixeln=r.verpixeln.filter(v=>v&&typeof v.id==='string'&&Number.isFinite(+v.yaw)&&Number.isFinite(+v.pitch));for(const v of r.verpixeln)maxP=Math.max(maxP,+(/^v(\d+)$/.exec(v.id)||[])[1]||0);if(!r.verpixeln.length)delete r.verpixeln;}else delete r.verpixeln;
     maxR=Math.max(maxR,+(/^r(\d+)$/.exec(r.id)||[])[1]||0);for(const d of r.durchgaenge)maxD=Math.max(maxD,+(/^d(\d+)$/.exec(d.id)||[])[1]||0);
     for(const n of r.notizen||[])maxN=Math.max(maxN,+(/^n(\d+)$/.exec(n.id)||[])[1]||0);
   }
   // Kennungen werden nie neu vergeben: der Zähler steht mindestens auf der höchsten vorhandenen Nummer
-  o.zaehler.raum=Math.max(zahl(o.zaehler.raum),maxR);o.zaehler.durchgang=Math.max(zahl(o.zaehler.durchgang),maxD);o.zaehler.notiz=Math.max(zahl(o.zaehler.notiz),maxN);
+  o.zaehler.raum=Math.max(zahl(o.zaehler.raum),maxR);o.zaehler.durchgang=Math.max(zahl(o.zaehler.durchgang),maxD);o.zaehler.notiz=Math.max(zahl(o.zaehler.notiz),maxN);o.zaehler.pix=Math.max(zahl(o.zaehler.pix),maxP);
   return o;
 }
 const raum=id=>S.rg&&S.rg.raeume.find(r=>r.id===id)||null;
@@ -463,7 +473,8 @@ async function bilderLaden(){
   }
 }
 function allesLeeren(){
-  for(const m of [S.urls,S.vorschau]){for(const u of m.values())URL.revokeObjectURL(u);m.clear();}
+  for(const m of [S.urls,S.vorschau,S.medienUrls]){for(const u of m.values())URL.revokeObjectURL(u);m.clear();}
+  for(const t of S.textur.values())if(t.url)URL.revokeObjectURL(t.url);S.textur.clear();S.medien=null;karteZu();
   viewerZu();S.rg=null;S.dir=null;S.demo=false;S.probleme=[];S.fehlen=new Set();S.originale=new Map();S.setzen=null;S.aktuell=null;S.gespeichertUm=null;S.speicherFehler=null;
   S.plan=null;S.planFehler=null;S.altPfade=new Set();Object.assign(S.karte,{g:null,modus:null,lage:null});setzenAnzeigen();
 }
@@ -549,7 +560,7 @@ async function speichernJetzt(){
         return;}
       await schreibe(rk,VORHER,await af.text());
     }
-    S.rg.app='RundgangKit '+VERSION;S.rg.projekt=S.nr;S.rg.geaendert=new Date().toISOString();
+    S.rg.app='RundgangKit '+VERSION;S.rg.version=FORMAT_VERSION;S.rg.projekt=S.nr;S.rg.geaendert=new Date().toISOString();
     const fh=await schreibe(rk,DATEI,JSON.stringify(S.rg,null,1));
     S.dateiStand=(await fh.getFile()).lastModified;S.gespeichertUm=new Date();S.speicherFehler=null;
   }catch(e){S.speicherFehler=e&&e.message||String(e);melde('Speichern fehlgeschlagen: '+S.speicherFehler,9000);}
@@ -563,10 +574,10 @@ function standZeigen(text){
   if(S.speicherFehler){el.textContent='Nicht gespeichert: '+S.speicherFehler;return;}
   el.textContent=S.gespeichertUm?'Gespeichert um '+S.gespeichertUm.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'Alles gespeichert.';
 }
-function geaendert(){speichern();viewerNeu();seiteFuellen();}
+function geaendert(){speichern();viewerNeu();seiteFuellen();texturenAuffrischen();}
 
 /* ---------- 360°-Ansicht ---------- */
-function viewerZu(){vergleichZu();$('bVergleich').hidden=true;if(S.viewer){try{S.viewer.destroy();}catch{}S.viewer=null;}$('pano').innerHTML='';$('karte').hidden=true;$('karteAuf').hidden=true;$('bFoto').hidden=true;}
+function viewerZu(){vergleichZu();karteZu();$('bVergleich').hidden=true;if(S.viewer){try{S.viewer.destroy();}catch{}S.viewer=null;}$('pano').innerHTML='';$('karte').hidden=true;$('karteAuf').hidden=true;$('bFoto').hidden=true;}
 function durchgangHotspot(r,d){
   const z=raum(zielVon(d.ziel));
   return{id:d.id,pitch:zahl(d.pitch),yaw:zahl(d.yaw),cssClass:'durchgang',
@@ -575,14 +586,15 @@ function durchgangHotspot(r,d){
 }
 /* ---------- Notizen im Bild (Befund, Messwert, Notiz) ----------
    r.notizen=[{id:'n1',art,text,wert?,einheit?,yaw,pitch}] – Kennungen über S.rg.zaehler.notiz, nie neu vergeben. */
-const NOTIZ_ART={befund:{name:'Befund',farbe:'#c0392b',zeichen:'!'},messwert:{name:'Messwert',farbe:'#2f6fb3',zeichen:'#'},notiz:{name:'Notiz',farbe:'#d49a00',zeichen:'i'}};
-function notizText(n){if(n.art!=='messwert')return n.text||'';const w=[n.wert,n.einheit].filter(Boolean).join(' ');return (n.text?n.text+(w?': ':''):'')+w;}
+const NOTIZ_ART={befund:{name:'Befund',farbe:'#c0392b',zeichen:'!'},messwert:{name:'Messwert',farbe:'#2f6fb3',zeichen:'#'},notiz:{name:'Notiz',farbe:'#d49a00',zeichen:'i'},karte:{name:'Info-Karte',farbe:'#13857a',zeichen:'☰'}};
+function notizText(n){if(n.art==='karte')return n.titel||n.text||'Info-Karte';if(n.art!=='messwert')return n.text||'';const w=[n.wert,n.einheit].filter(Boolean).join(' ');return (n.text?n.text+(w?': ':''):'')+w;}
 function notizHotspot(r,n){
   return{id:n.id,pitch:zahl(n.pitch),yaw:zahl(n.yaw),cssClass:'notiz notiz-'+n.art,
     createTooltipFunc:div=>{div.dataset.id=n.id;const p=document.createElement('div');p.className='punkt';p.textContent=NOTIZ_ART[n.art].zeichen;
-      const b=document.createElement('div');b.className='blase';const k=document.createElement('b');k.textContent=NOTIZ_ART[n.art].name;b.append(k,notizText(n));div.append(p,b);},
+      const b=document.createElement('div');b.className='blase';const k=document.createElement('b');k.textContent=NOTIZ_ART[n.art].name;b.append(k,notizText(n)+(n.art==='karte'?'\n(anklicken für mehr)':''));div.append(p,b);},
     clickHandlerFunc:ev=>{ev&&ev.stopPropagation&&ev.stopPropagation();
       if(S.modus==='bearbeiten'){notizMenue(r,n,ev);return;}
+      if(n.art==='karte'){karteOeffnen(n);return;}
       const d=document.querySelector(`#pano .notiz[data-id="${n.id}"]`);if(d){const auf=!d.classList.contains('offen');document.querySelectorAll('#pano .notiz.offen').forEach(x=>x.classList.remove('offen'));d.classList.toggle('offen',auf);}}};
 }
 function menueAn(ev,breite=240,hoehe=200){
@@ -597,19 +609,30 @@ function notizFormular(r,n,pos,ev){
   const wert=el('input',{type:'text',id:'nzWert',maxlength:'20',placeholder:'z. B. 18'}),einheit=el('input',{type:'text',id:'nzEinheit',maxlength:'20',placeholder:'z. B. %'});
   wert.value=n&&n.wert||'';einheit.value=n&&n.einheit||'';
   const mw=el('div',{class:'zeile2'},el('div',{},el('label',{for:'nzWert',text:'Wert'}),wert),el('div',{},el('label',{for:'nzEinheit',text:'Einheit'}),einheit));
-  const zeige=()=>{mw.hidden=art.value!=='messwert';text.placeholder=art.value==='messwert'?'z. B. Feuchte Wand':art.value==='befund'?'z. B. Rußablagerung an der Decke':'z. B. Steckdose verschmort';};art.onchange=zeige;zeige();
+  // Info-Karte: Überschrift und Fotos/Videos aus dem Ordner „Fotos“ (werden nur gelesen)
+  const titel=el('input',{type:'text',id:'nzTitel',maxlength:'80',placeholder:'z. B. Steckdose Arbeitsplatte'});titel.value=n&&n.titel||'';
+  let medien=(n&&n.medien||[]).map(m=>({...m}));
+  const mListe=el('div',{class:'mliste',id:'nzMedien'}),mWahl=el('select',{id:'nzMedienWahl','aria-label':'Foto oder Video hinzufügen'},el('option',{value:'',text:'Fotos werden gesucht …'}));
+  const mZeigen=()=>{mListe.textContent='';medien.forEach((m,i)=>mListe.append(el('div',{class:'mz'},el('span',{text:(m.typ==='video'?'Video: ':'Foto: ')+m.pfad.split('/').pop()}),el('button',{type:'button',class:'btn klein',title:'Aus der Karte nehmen',onclick:()=>{medien.splice(i,1);mZeigen();}},'×'))));};mZeigen();
+  mWahl.onchange=()=>{const x=(S.medien||[]).find(m=>m.pfad===mWahl.value);mWahl.value='';if(!x)return;if(medien.length>=8){melde('Höchstens 8 Fotos oder Videos je Karte.');return;}if(!medien.some(m=>m.pfad===x.pfad))medien.push({pfad:x.pfad,typ:x.typ});mZeigen();};
+  medienListe().then(l=>{mWahl.textContent='';mWahl.append(el('option',{value:'',text:l.length?'+ Foto oder Video aus „Fotos“ …':'Keine Fotos im Ordner „Fotos“'}),...l.map(m=>el('option',{value:m.pfad,text:m.pfad.replace(/\//g,' › ')+(m.typ==='video'?' (Video)':'')})));});
+  const kb=el('div',{class:'kartenteil'},el('label',{for:'nzTitel',text:'Überschrift'}),titel,el('label',{for:'nzMedienWahl',text:'Fotos und Videos'}),mListe,mWahl);
+  const textLabel=el('label',{for:'nzText',text:'Text'});
+  const zeige=()=>{mw.hidden=art.value!=='messwert';kb.hidden=art.value!=='karte';textLabel.textContent=art.value==='karte'?'Beschreibung':'Text';text.placeholder=art.value==='messwert'?'z. B. Feuchte Wand':art.value==='befund'?'z. B. Rußablagerung an der Decke':'z. B. Steckdose verschmort';};art.onchange=zeige;zeige();
   const ok=()=>{
-    const t=text.value.trim().slice(0,300),w=wert.value.trim().slice(0,20),e=einheit.value.trim().slice(0,20);
-    if(!t&&!(art.value==='messwert'&&w)){text.focus();melde('Bitte einen kurzen Text eingeben.');return;}
+    const t=text.value.trim().slice(0,art.value==='karte'?1000:300),w=wert.value.trim().slice(0,20),e=einheit.value.trim().slice(0,20),ti=titel.value.trim().slice(0,80);
+    if(art.value==='karte'?!(t||ti||medien.length):!t&&!(art.value==='messwert'&&w)){(art.value==='karte'?titel:text).focus();melde(art.value==='karte'?'Bitte eine Überschrift, einen Text oder ein Foto angeben.':'Bitte einen kurzen Text eingeben.');return;}
     const neu=n||{id:'n'+(++S.rg.zaehler.notiz),yaw:r2(pos.yaw),pitch:r2(pos.pitch)};
     neu.art=art.value;neu.text=t;if(neu.art==='messwert'&&w){neu.wert=w;neu.einheit=e;}else{delete neu.wert;delete neu.einheit;}
+    if(neu.art==='karte'){if(ti)neu.titel=ti;else delete neu.titel;if(medien.length)neu.medien=medien;else delete neu.medien;}else{delete neu.titel;delete neu.medien;}
     if(!n){(r.notizen||(r.notizen=[])).push(neu);}
     S.letzteNotizArt=neu.art;menueZu();geaendert();melde(n?'Notiz geändert.':`${NOTIZ_ART[neu.art].name} gesetzt.`);
   };
   text.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();ok();}};
-  m.append(el('b',{text:n?'Notiz ändern':'Neue Notiz'}),el('label',{for:'nzArt',text:'Art'}),art,el('label',{for:'nzText',text:'Text'}),text,mw,
+  text.setAttribute('maxlength','1000');
+  m.append(el('b',{text:n?'Notiz ändern':'Neue Notiz'}),el('label',{for:'nzArt',text:'Art'}),art,kb,textLabel,text,mw,
     el('div',{class:'knoepfe'},el('button',{type:'button',onclick:()=>menueZu()},'Abbrechen'),el('button',{type:'button',class:'primary',id:'nzOk',onclick:ok},'Speichern')));
-  menueAn(ev,250,300);text.focus();
+  menueAn(ev,270,art.value==='karte'?470:300);(art.value==='karte'?titel:text).focus();
 }
 function notizMenue(r,n,ev){
   const m=$('menue');m.textContent='';
@@ -622,6 +645,159 @@ function notizMenue(r,n,ev){
 }
 function notizLoeschen(r,n){r.notizen=(r.notizen||[]).filter(x=>x.id!==n.id);if(!r.notizen.length)delete r.notizen;geaendert();melde('Notiz gelöscht.');}
 function notizZeigen(n){if(S.viewer)S.viewer.lookAt(zahl(n.pitch),zahl(n.yaw),S.viewer.getHfov(),500);}
+
+/* ---------- Info-Karten: Fenster mit Fotos/Videos ----------
+   n.medien=[{pfad (unter „Fotos“, mit „/“), typ:'foto'|'video'}]. karteFensterBauen steht eigenständig und steckt unverändert in der weitergegebenen Datei. */
+const KF_CSS=`.kf{position:absolute;inset:0;z-index:8;background:rgba(11,21,34,.62);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+.kf .kfBox{background:#fff;color:#21303e;border-radius:12px;box-shadow:0 12px 44px rgba(0,0,0,.5);width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.kf .kfMedium{background:#0b1522;display:flex;align-items:center;justify-content:center;min-height:120px;max-height:60vh;position:relative}
+.kf .kfMedium img,.kf .kfMedium video{max-width:100%;max-height:60vh;display:block}
+.kf .kfFehlt{color:#fff;padding:30px 16px;text-align:center}
+.kf .kfNav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:22px;cursor:pointer}
+.kf .kfZahl{position:absolute;right:10px;bottom:8px;background:rgba(14,24,38,.8);color:#fff;border-radius:6px;padding:1px 8px;font-size:12px}
+.kf .kfText{padding:14px 18px;overflow:auto}.kf .kfText h3{margin:0 0 6px;font-size:17px}.kf .kfText p{margin:0;white-space:pre-wrap}
+.kf .kfArt{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#13857a;font-weight:700}
+.kf .kfFuss{display:flex;justify-content:flex-end;padding:0 18px 14px}.kf .kfFuss button{border:1px solid #c7d6e6;background:#fff;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}`;
+document.head.append(Object.assign(document.createElement('style'),{textContent:KF_CSS}));
+function karteFensterBauen(box,k,zu){
+  var d=document,w=d.createElement('div'),b=d.createElement('div'),med=d.createElement('div'),tx=d.createElement('div'),fu=d.createElement('div'),i=0,m=k.medien||[];
+  w.className='kf';w.setAttribute('role','dialog');w.setAttribute('aria-label',k.titel||'Info-Karte');b.className='kfBox';med.className='kfMedium';tx.className='kfText';fu.className='kfFuss';
+  function zeige(){med.textContent='';if(!m.length){med.style.display='none';return;}var x=m[i],e;
+    if(!x.src){e=d.createElement('div');e.className='kfFehlt';e.textContent='Datei fehlt: '+(x.name||'');}
+    else if(x.typ==='video'){e=d.createElement('video');e.src=x.src;e.controls=true;e.playsInline=true;e.preload='metadata';}
+    else{e=d.createElement('img');e.src=x.src;e.alt=x.name||'';}
+    med.appendChild(e);
+    if(m.length>1){var z=d.createElement('span');z.className='kfZahl';z.textContent=(i+1)+' / '+m.length;med.appendChild(z);
+      [['‹',-1,'left:10px'],['›',1,'right:10px']].forEach(function(a){var n=d.createElement('button');n.type='button';n.className='kfNav';n.textContent=a[0];n.setAttribute('aria-label',a[1]<0?'Voriges':'Nächstes');n.style.cssText=a[2];n.onclick=function(){i=(i+a[1]+m.length)%m.length;zeige();};med.appendChild(n);});}}
+  var art=d.createElement('div');art.className='kfArt';art.textContent='Info-Karte';tx.appendChild(art);
+  if(k.titel){var h=d.createElement('h3');h.textContent=k.titel;tx.appendChild(h);}
+  if(k.text){var p=d.createElement('p');p.textContent=k.text;tx.appendChild(p);}
+  var c=d.createElement('button');c.type='button';c.textContent='Schließen';c.className='kfZu';c.onclick=zu;fu.appendChild(c);
+  w.onclick=function(e){if(e.target===w)zu();};
+  b.appendChild(med);b.appendChild(tx);b.appendChild(fu);w.appendChild(b);box.appendChild(w);zeige();
+  setTimeout(function(){c.focus();},0);
+  return w;
+}
+const MEDIEN_FOTO=/\.(jpe?g|png|webp)$/i,MEDIEN_VIDEO=/\.(mp4|m4v|webm|mov)$/i,MEDIEN_NICHT=/^(_360|_aussortiert|_originale|360)$/i;
+/** Fotos und Videos unter „Fotos“ (eine Ebene Unterordner, ohne „_360“, „_aussortiert“, „_Originale“) – nur gelesen. */
+async function medienListe(){
+  if(S.medien)return S.medien;
+  const l=[];
+  if(S.demo)for(const p of S.medienUrls.keys())l.push({pfad:p,typ:MEDIEN_VIDEO.test(p)?'video':'foto'});
+  else{const f=S.dir&&await fotosOrdner(false);
+    if(f)try{for await(const h of f.values()){
+      if(h.kind==='file'){if(MEDIEN_FOTO.test(h.name))l.push({pfad:h.name,typ:'foto'});else if(MEDIEN_VIDEO.test(h.name))l.push({pfad:h.name,typ:'video'});}
+      else if(!MEDIEN_NICHT.test(h.name.normalize('NFC')))for await(const u of h.values())if(u.kind==='file'){
+        if(MEDIEN_FOTO.test(u.name))l.push({pfad:h.name+'/'+u.name,typ:'foto'});else if(MEDIEN_VIDEO.test(u.name))l.push({pfad:h.name+'/'+u.name,typ:'video'});}}}catch{}}
+  l.sort((a,b)=>a.pfad.localeCompare(b.pfad,'de',{numeric:true}));
+  return S.medien=l;
+}
+async function medienDatei(pfad){
+  if(S.demo){const u=S.medienUrls.get(pfad);return u?await (await fetch(u)).blob():null;}
+  try{let d=await fotosOrdner(false);if(!d)return null;const t=pfad.split('/');for(const n of t.slice(0,-1)){d=await ordnerFinden(d,n);if(!d)return null;}
+    const fh=await dateiFinden(d,t.at(-1));return fh?await fh.getFile():null;}catch{return null;}
+}
+async function medienUrl(pfad){
+  if(S.medienUrls.has(pfad))return S.medienUrls.get(pfad);
+  const f=await medienDatei(pfad);if(!f)return null;const u=URL.createObjectURL(f);S.medienUrls.set(pfad,u);return u;
+}
+function karteZu(){if(S.kf){S.kf.remove();S.kf=null;}}
+async function karteOeffnen(n){
+  karteZu();const mitte={titel:n.titel||'',text:n.text||'',medien:[]};
+  for(const m of n.medien||[])mitte.medien.push({typ:m.typ,name:m.pfad.split('/').pop(),src:await medienUrl(m.pfad)});
+  karteZu();S.kf=karteFensterBauen($('bild'),mitte,karteZu);
+}
+
+/* ---------- Verpixeln und Spektron-Logo am Boden ----------
+   Wirkt auf alles, was gezeigt oder weitergegeben wird (Bild im Rundgang, weitergegebene Datei, „Ansicht als Foto“).
+   Originale und Arbeitskopien auf der Platte bleiben unverändert. r.verpixeln=[{id:'v1',yaw,pitch,groesse (Radius in Grad)}], S.rg.logo={an,groesse}. */
+const LOGO_GROESSEN=[['klein',18],['mittel',24],['groß',32]];
+function logoGrad(){const l=S.rg&&S.rg.logo;if(!l||!l.an)return 0;const g=+l.groesse;return g>=10&&g<=45?g:24;}
+function texturSchluessel(r){const v=(r&&r.verpixeln||[]).map(x=>[x.yaw,x.pitch,x.groesse].join(',')),g=logoGrad();return v.length||g?v.join(';')+'|'+g:'';}
+let logoScheibe=null;
+async function logoScheibeHolen(){
+  if(logoScheibe)return logoScheibe;
+  const N=512,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#fff';x.beginPath();x.arc(N/2,N/2,N/2,0,7);x.fill();
+  x.strokeStyle='#3f7cc0';x.lineWidth=N*.035;x.beginPath();x.arc(N/2,N/2,N/2-N*.0175,0,7);x.stroke();
+  try{const svg=document.querySelector('header svg');if(svg){const k=svg.cloneNode(true);k.setAttribute('width','212');k.setAttribute('height','202');k.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    const img=await bildLaden('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(k)));const w=N*.46,h=w*202/212;x.drawImage(img,N/2-w/2,N*.17,w,h);}}catch{}
+  x.fillStyle='#363A90';x.font=`700 ${Math.round(N*.08)}px "Segoe UI",system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('SPEKTRON',N/2,N*.8);
+  return logoScheibe=x.getImageData(0,0,N,N);
+}
+/** Verpixelt die Stellen von r und legt das Logo um den Boden (Nadir) – direkt in den Bildpunkten eines 360°-Bilds (2 : 1). */
+function bildPatchen(img,r,scheibe){
+  const w=img.width,h=img.height,d=img.data,G=Math.PI/180;
+  for(const p of r&&r.verpixeln||[]){
+    const g=Math.max(1,Math.min(45,+p.groesse||8)),lat0=+p.pitch*G,lon0=+p.yaw*G,cg=Math.cos(g*G),sl0=Math.sin(lat0),cl0=Math.cos(lat0);
+    const block=Math.max(2,Math.round(h*g/5/180)),uc=Math.floor((lon0/(2*Math.PI)+.5)*w);
+    const v1=Math.max(0,Math.floor((90-(+p.pitch+g))/180*h)),v2=Math.min(h-1,Math.ceil((90-(+p.pitch-g))/180*h));
+    const sum=new Map(),wo=[];
+    for(let v=v1;v<=v2;v++){
+      const lat=(90-(v+.5)/h*180)*G,cl=Math.cos(lat),sl=Math.sin(lat);
+      // Breite der Kugelkappe in dieser Zeile: cos(Δlon) ≥ (cos g − sin lat·sin lat0)/(cos lat·cos lat0); über einen Pol: ganze Zeile
+      const nenner=cl*cl0,grenze=nenner<1e-9?-2:(cg-sl*sl0)/nenner;if(grenze>1)continue;
+      const voll=grenze<=-1,halb=voll?0:Math.min(Math.floor(w/2),Math.ceil(Math.acos(grenze)/(2*Math.PI)*w)+2),bu=Math.max(1,Math.round(block/Math.max(cl,.1)));
+      const k1=voll?-Math.floor(w/2):-halb,k2=voll?Math.ceil(w/2)-1:Math.min(halb,Math.ceil(w/2)-1);
+      for(let k=k1;k<=k2;k++){
+        const ku=uc+k,u=((ku%w)+w)%w,lon=((u+.5)/w-.5)*2*Math.PI;
+        if(sl*sl0+cl*cl0*Math.cos(lon-lon0)<cg)continue;
+        const key=Math.floor(v/block)*100003+Math.floor(ku/bu),i=(v*w+u)*4;let s=sum.get(key);if(!s)sum.set(key,s=[0,0,0,0]);
+        s[0]+=d[i];s[1]+=d[i+1];s[2]+=d[i+2];s[3]++;wo.push(i,key);}
+    }
+    for(let j=0;j<wo.length;j+=2){const s=sum.get(wo[j+1]),i=wo[j];d[i]=s[0]/s[3];d[i+1]=s[1]/s[3];d[i+2]=s[2]/s[3];}
+  }
+  const R=logoGrad();
+  if(R&&scheibe){const N=scheibe.width,sd=scheibe.data,v1=Math.floor((1-R/180)*h);
+    for(let v=v1;v<h;v++){const rho=(90+(90-(v+.5)/h*180))/R;if(rho>1)continue;const a=rho>.985?(1-rho)/.015:1;
+      for(let u=0;u<w;u++){const lon=((u+.5)/w-.5)*2*Math.PI,sx=Math.min(N-1,Math.max(0,Math.floor((Math.sin(lon)*rho+1)/2*N))),sy=Math.min(N-1,Math.max(0,Math.floor((1-Math.cos(lon)*rho)/2*N))),si=(sy*N+sx)*4,i=(v*w+u)*4;
+        for(let k=0;k<3;k++)d[i+k]=d[i+k]*(1-a)+sd[si+k]*a;}}}
+}
+/** Bild eines Raums so, wie es gezeigt und weitergegeben wird (verpixelt, mit Logo). Ohne Bearbeitung die Arbeitskopie selbst. */
+async function texturBlob(r){
+  const key=texturSchluessel(r),t=S.textur.get(r.id);
+  if(!key)return await (await fetch(S.urls.get(r.id))).blob();
+  if(t&&t.key===key)return t.blob||await t.laeuft;
+  const e={key,blob:null,url:null,alt:t&&(t.url||t.alt)||null,altKey:t&&(t.url?t.key:t.altKey)||''};
+  e.laeuft=(async()=>{const bmp=await createImageBitmap(await (await fetch(S.urls.get(r.id))).blob()),c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;
+    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0);if(bmp.close)bmp.close();
+    const img=x.getImageData(0,0,c.width,c.height);bildPatchen(img,r,logoGrad()?await logoScheibeHolen():null);x.putImageData(img,0,0);
+    return await new Promise((ok,nein)=>c.toBlob(b=>b?ok(b):nein(Error('JPG ließ sich nicht erzeugen.')),'image/jpeg',.9));})();
+  S.textur.set(r.id,e);
+  try{e.blob=await e.laeuft;}catch(err){if(S.textur.get(r.id)===e)S.textur.delete(r.id);throw err;}
+  if(S.textur.get(r.id)===e){e.url=URL.createObjectURL(e.blob);if(e.alt)URL.revokeObjectURL(e.alt);e.alt=null;}
+  return e.blob;
+}
+/** Was die Anzeige zeigt. Muss ein Raum verpixelt werden, nie das unbearbeitete Bild: bis das bearbeitete fertig ist, der
+    letzte bearbeitete Stand (beim Ändern) oder eine graue Fläche („wird vorbereitet“) – auch wenn das Rechnen scheitert. */
+let texturWarten=null;
+function texturUrl(r){
+  const key=texturSchluessel(r);if(!key)return S.urls.get(r.id);
+  const t=S.textur.get(r.id);if(t&&t.key===key&&t.url)return t.url;
+  const pix=!!(r.verpixeln&&r.verpixeln.length),alt=t&&(t.url?{url:t.url,key:t.key}:t.alt?{url:t.alt,key:t.altKey}:null);
+  if(alt&&(!pix||!alt.key.startsWith('|')))return alt.url;   // früherer Stand nur, wenn er schon verpixelt war
+  if(!pix)return S.urls.get(r.id);   // nur das Logo: Original zeigen, bis es fertig ist
+  if(!texturWarten){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#5b6470';x.fillRect(0,0,512,256);
+    x.fillStyle='#e8ebef';x.font='600 13px "Segoe UI",system-ui,sans-serif';x.textAlign='center';x.fillText('Bild wird vorbereitet (verpixeln) …',256,132);texturWarten=c.toDataURL('image/jpeg',.8);}
+  return texturWarten;
+}
+/** Nach jeder Änderung: fehlende bearbeitete Bilder rechnen (im Hintergrund), dann die Anzeige neu aufbauen. */
+function texturenAuffrischen(){
+  if(S.texturLauf){S.texturNochmal=true;return S.texturLauf;}
+  S.texturLauf=(async()=>{let neu=false;
+    do{S.texturNochmal=false;
+      const liste=S.rg?[...S.rg.raeume].sort((a,b)=>(b.id===S.aktuell)-(a.id===S.aktuell)):[];   // der sichtbare Raum zuerst
+      for(const r of liste){if(!S.urls.has(r.id))continue;const key=texturSchluessel(r),t=S.textur.get(r.id);
+        if(!key){if(t){if(t.url)URL.revokeObjectURL(t.url);S.textur.delete(r.id);neu=true;}continue;}
+        if(t&&t.key===key&&t.url)continue;
+        try{await texturBlob(r);neu=true;}catch(e){melde('Bild bearbeiten ging nicht: '+(e&&e.message||e),8000);}}
+    }while(S.texturNochmal);
+    if(neu&&S.viewer)viewerNeu();
+  })().finally(()=>{S.texturLauf=null;});
+  return S.texturLauf;
+}
+window.texturenAuffrischen=texturenAuffrischen;window.texturBlob=texturBlob;   // für die Prüfung
+function pixHotspot(v){return{id:'pix-'+v.id,pitch:+v.pitch,yaw:+v.yaw,cssClass:'pixmarke',createTooltipFunc:div=>{div.dataset.id=v.id;div.style.pointerEvents='none';const s=document.createElement('span');s.textContent='verpixelt';div.append(s);}};}
 
 /* ---------- Proben aus PlanKit im Bild (nur gelesen) ----------
    Lage aus dem Grundriss: Richtung = Winkel im Plan − Blickrichtung des Raums (wie die Pfeilvorschläge), Höhe aus Fläche,
@@ -756,7 +932,7 @@ function vergleichZeigen(ausrichten){
   vergleichZu();
   const box=document.createElement('div');box.id='vergleich';$('bild').append(box);
   const start={yaw:S.viewer.getYaw(),pitch:S.viewer.getPitch(),hfov:S.viewer.getHfov()};
-  const o=vergleichBauen(box,{bild:S.urls.get(a.id),titel:a.titel,stand:standText(a)},{bild:S.urls.get(r.id),titel:r.titel,stand:standText(r)},zahl(r.vorher.versatz),start,S.vgModus||'neben');
+  const o=vergleichBauen(box,{bild:texturUrl(a),titel:a.titel,stand:standText(a)},{bild:texturUrl(r),titel:r.titel,stand:standText(r)},zahl(r.vorher.versatz),start,S.vgModus||'neben');
   S.vergleich=o;o.frei=!!ausrichten;
   const knopf=(t,id,fn,an)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.id=id;if(an)b.className='an';b.onclick=fn;o.leiste.append(b);return b;};
   if(ausrichten){
@@ -795,8 +971,8 @@ function viewerNeu(blick){
   const scenes={};
   for(const r of v){
     const b=r.blick||{};
-    scenes[r.id]={type:'equirectangular',panorama:S.urls.get(r.id),title:r.titel,yaw:zahl(b.yaw),pitch:zahl(b.pitch),hfov:zahl(b.hfov,100)||100,
-      hotSpots:[...r.durchgaenge.filter(d=>v.some(x=>x.id===zielVon(d.ziel))||S.modus==='bearbeiten').map(d=>durchgangHotspot(r,d)),...(r.notizen||[]).map(n=>notizHotspot(r,n)),...(S.probenAus?[]:probenIn(r).hier.map(l=>probeHotspot(r,l)))]};
+    scenes[r.id]={type:'equirectangular',panorama:texturUrl(r),title:r.titel,yaw:zahl(b.yaw),pitch:zahl(b.pitch),hfov:zahl(b.hfov,100)||100,
+      hotSpots:[...r.durchgaenge.filter(d=>v.some(x=>x.id===zielVon(d.ziel))||S.modus==='bearbeiten').map(d=>durchgangHotspot(r,d)),...(r.notizen||[]).map(n=>notizHotspot(r,n)),...(S.probenAus?[]:probenIn(r).hier.map(l=>probeHotspot(r,l))),...(S.modus==='bearbeiten'?(r.verpixeln||[]).map(pixHotspot):[])]};
   }
   if(blick)Object.assign(scenes[aktuell],{yaw:blick.yaw,pitch:blick.pitch,hfov:blick.hfov});
   S.aktuell=aktuell;
@@ -818,11 +994,12 @@ $('pano').addEventListener('pointerup',e=>{
   if(e.target.closest&&(e.target.closest('.durchgang')||e.target.closest('.notiz')||e.target.closest('.probe')||e.target.closest('.pnlm-controls-container')))return;
   const [pitch,yaw]=S.viewer.mouseEventToCoords(e),r=raum(S.aktuell);
   if(S.setzen.notiz){S.setzen=null;setzenAnzeigen();if(r)notizFormular(r,null,{yaw,pitch},e);return;}
+  if(S.setzen.pix){S.setzen=null;setzenAnzeigen();if(r){(r.verpixeln||(r.verpixeln=[])).push({id:'v'+(++S.rg.zaehler.pix||(S.rg.zaehler.pix=1)),yaw:r2(yaw),pitch:r2(pitch),groesse:8});geaendert();melde('Stelle wird verpixelt – im Rundgang, in der Weitergabe und in „Ansicht als Foto“.');}return;}
   if(S.setzen.probe){const id=S.setzen.probe;S.setzen=null;setzenAnzeigen();if(r){probeFest(r,id,{...((r.proben||{})[id]||{}),yaw:r2(yaw),pitch:r2(pitch)});geaendert();melde('Probe verschoben – gilt nur für dieses Foto.');}return;}
   if(S.setzen.verschieben){const n=r&&(r.notizen||[]).find(x=>x.id===S.setzen.verschieben);S.setzen=null;setzenAnzeigen();if(n){n.yaw=r2(yaw);n.pitch=r2(pitch);geaendert();melde('Notiz verschoben.');}return;}
   durchgangAnlegen(S.setzen.ziel,pitch,yaw);
 },true);
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.setzen||S.karte.modus){S.setzen=null;S.karte.modus=null;setzenAnzeigen();karteZeigen();}menueZu();}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.kf){karteZu();return;}if(S.setzen||S.karte.modus){S.setzen=null;S.karte.modus=null;setzenAnzeigen();karteZeigen();}menueZu();}});
 /** Ungefähre Richtung (yaw) von Raum r zu Raum z aus dem Grundriss – nur wenn beide einen Standort im selben Plan haben und r ausgerichtet ist. */
 function richtungZu(r,z){
   if(!S.plan||!r||!z||!r.plan||!z.plan||!Number.isFinite(r.plan.nord))return null;
@@ -849,7 +1026,7 @@ function setzenAnzeigen(){
   h.textContent='';
   const knopf=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;h.append(b);};
   const r=raum(S.aktuell);
-  if(S.setzen){h.append(S.setzen.probe?'Klick jetzt im Bild auf die Stelle, an der die Probe genommen wurde (Esc bricht ab)':S.setzen.notiz?'Klick jetzt im Bild auf die Stelle, zu der die Notiz gehört (Esc bricht ab)':S.setzen.verschieben?'Klick jetzt im Bild auf die neue Stelle der Notiz (Esc bricht ab)':`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“`+(S.setzen.vorschlag?' – oder übernimm den gestrichelten Vorschlag aus dem Plan':'')+' (Esc bricht ab)');
+  if(S.setzen){h.append(S.setzen.pix?'Klick jetzt im Bild auf das Gesicht, Kennzeichen oder Namensschild (Esc bricht ab)':S.setzen.probe?'Klick jetzt im Bild auf die Stelle, an der die Probe genommen wurde (Esc bricht ab)':S.setzen.notiz?'Klick jetzt im Bild auf die Stelle, zu der die Notiz gehört (Esc bricht ab)':S.setzen.verschieben?'Klick jetzt im Bild auf die neue Stelle der Notiz (Esc bricht ab)':`Klick jetzt im Bild auf die Tür zu „${raum(S.setzen.ziel).titel}“`+(S.setzen.vorschlag?' – oder übernimm den gestrichelten Vorschlag aus dem Plan':'')+' (Esc bricht ab)');
     if(S.setzen.vorschlag)knopf('Vorschlag übernehmen',vorschlagUebernehmen);
     knopf('Abbrechen',()=>{S.setzen=null;setzenAnzeigen();});}
   else if(km==='standort'){h.append(`Klick im Plan (unten rechts) auf die Stelle, an der du „${r?r.titel:''}“ fotografiert hast (Esc bricht ab)`);knopf('Abbrechen',kartenModusEnde);}
@@ -1150,14 +1327,15 @@ $('karteC').addEventListener('mousemove',e=>{
    Gespeichert wird in „Fotos/360 Ansichten“: diesen Unterordner zeigt FotoKit wie jeden anderen; beschrieben und ausgewählt wird dort. */
 const FOTO_B=1600,FOTO_H=1200;
 const dateiTeil=t=>String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'').slice(0,60)||'Raum';
-async function ansichtRechnen(quelle,breite,yaw,pitch,hfov,W,H){
+async function ansichtRechnen(quelle,breite,yaw,pitch,hfov,W,H,r){
   // Nur so viele Bildpunkte dekodieren, wie der Ausschnitt braucht (72-MP-Originale nicht voll in den Speicher)
   const ziel=Math.min(8192,Math.max(4096,Math.ceil(W*360/hfov)));
   let bmp=breite>ziel?await createImageBitmap(quelle,{resizeWidth:ziel,resizeHeight:Math.round(ziel/2),resizeQuality:'high'}):await createImageBitmap(quelle);
   if(bmp.width>ziel*1.05){const k=await createImageBitmap(bmp,{resizeWidth:ziel,resizeHeight:Math.round(ziel*bmp.height/bmp.width),resizeQuality:'high'});bmp.close();bmp=k;}
   const sw=bmp.width,sh=bmp.height,c=document.createElement('canvas');c.width=sw;c.height=sh;
   const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(bmp,0,0);if(bmp.close)bmp.close();
-  const src=cx.getImageData(0,0,sw,sh).data;c.width=c.height=1;
+  const bild=cx.getImageData(0,0,sw,sh);if(r&&texturSchluessel(r))bildPatchen(bild,r,logoGrad()?await logoScheibeHolen():null);
+  const src=bild.data;c.width=c.height=1;
   const oc=document.createElement('canvas');oc.width=W;oc.height=H;const octx=oc.getContext('2d'),out=octx.createImageData(W,H),o=out.data;
   const t=Math.tan(hfov*Math.PI/360),Y=yaw*Math.PI/180,P=pitch*Math.PI/180,cp=Math.cos(P),sp=Math.sin(P),cy=Math.cos(Y),sy=Math.sin(Y),PI2=2*Math.PI;
   for(let j=0;j<H;j++){
@@ -1184,7 +1362,7 @@ async function ansichtFoto(){
     let quelle=originalZu(r),breite=r.original&&r.original.breite||0,ausKopie=false;
     if(!quelle&&S.urls.has(r.id)){quelle=await (await fetch(S.urls.get(r.id))).blob();breite=0;ausKopie=!S.demo;}
     if(!quelle)throw Error('Das Foto dieses Raums fehlt.');
-    const blob=await ansichtRechnen(quelle,breite,yaw,pitch,hfov,FOTO_B,FOTO_H);
+    const blob=await ansichtRechnen(quelle,breite,yaw,pitch,hfov,FOTO_B,FOTO_H,r);
     const basis=dateiTeil(r.titel);
     if(S.demo||!S.dir){
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=basis+' - Ansicht 1.jpg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
@@ -1265,12 +1443,20 @@ function seiteFuellen(){
     }
     if(S.plan)probenSeite(s,r,true);
     s.append(el('h3',{text:'Notizen in diesem Raum'}));
-    s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bNotiz',title:'Danach ins Bild klicken: Befund, Messwert oder Notiz an genau dieser Stelle',onclick:()=>{S.karte.modus=null;S.setzen={notiz:true};menueZu();setzenAnzeigen();karteZeigen();}},'+ Notiz setzen')));
+    s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bNotiz',title:'Danach ins Bild klicken: Befund, Messwert, Notiz oder Info-Karte mit Fotos an genau dieser Stelle',onclick:()=>{S.karte.modus=null;S.setzen={notiz:true};menueZu();setzenAnzeigen();karteZeigen();}},'+ Notiz oder Karte setzen')));
     if(!(r.notizen||[]).length)s.append(el('p',{class:'leise',text:'Noch keine. Zum Beispiel Rußspuren, Schäden oder Messwerte direkt im Bild markieren.'}));
     for(const n of r.notizen||[])s.append(el('div',{class:'nz','data-id':n.id,title:'Im Bild zeigen',onclick:e=>{if(!e.target.closest('button'))notizZeigen(n);}},
-      el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:notizText(n)}),
+      el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:notizText(n)+((n.medien||[]).length?` (${n.medien.length} ${n.medien.length===1?'Foto/Video':'Fotos/Videos'})`:'')}),
       el('button',{class:'btn klein',type:'button',title:'Notiz ändern',onclick:e=>{notizZeigen(n);notizFormular(r,n,null,e);}},'ändern'),
       el('button',{class:'btn klein',type:'button',title:'Notiz löschen',onclick:()=>notizLoeschen(r,n)},'löschen')));
+    s.append(el('h3',{text:'Verpixeln (Gesichter, Kennzeichen)'}));
+    s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bPix',title:'Danach ins Bild klicken',onclick:()=>{S.karte.modus=null;S.setzen={pix:true};menueZu();setzenAnzeigen();karteZeigen();}},'+ Stelle verpixeln')));
+    if(!(r.verpixeln||[]).length)s.append(el('p',{class:'leise',text:'Wirkt im Rundgang, in der weitergegebenen Datei und in „Ansicht als Foto“. Das Originalfoto bleibt unverändert.'}));
+    (r.verpixeln||[]).forEach((v,i)=>{const gr=d=>{v.groesse=Math.max(2,Math.min(30,zahl(v.groesse,8)+d));geaendert();};
+      s.append(el('div',{class:'nz','data-id':v.id,title:'Im Bild zeigen',onclick:e=>{if(!e.target.closest('button')&&S.viewer)S.viewer.lookAt(+v.pitch,+v.yaw,S.viewer.getHfov(),500);}},
+        el('i',{style:'background:repeating-conic-gradient(#555 0 25%,#bbb 0 50%) 0 0/6px 6px'}),el('span',{text:`Stelle ${i+1} · ${zahl(v.groesse,8)}°`}),
+        el('button',{class:'btn klein',type:'button',title:'Kleiner',onclick:()=>gr(-2)},'−'),el('button',{class:'btn klein',type:'button',title:'Größer',onclick:()=>gr(2)},'+'),
+        el('button',{class:'btn klein',type:'button',title:'Nicht mehr verpixeln',onclick:()=>{r.verpixeln=r.verpixeln.filter(x=>x!==v);if(!r.verpixeln.length)delete r.verpixeln;geaendert();}},'löschen')));});
     s.append(el('h3',{text:'Vorher/Nachher'}));
     {const vor=r.vorher&&raum(r.vorher.raum),belegt=new Set(S.rg.raeume.filter(x=>x!==r&&x.vorher).map(x=>x.vorher.raum));
       const wahl=S.rg.raeume.filter(x=>x!==r&&!x.kein360&&S.urls.has(x.id)&&!belegt.has(x.id)&&!(x.vorher&&x.vorher.raum===r.id));
@@ -1285,6 +1471,12 @@ function seiteFuellen(){
       if(vor)s.append(el('p',{class:'leise',text:(r.vorher.ausgerichtet?'Ausgerichtet. ':'Noch nicht ausgerichtet – beide Bilder drehen sich sonst nicht passend. ')+'„'+vor.titel+'“ erscheint nicht mehr im Rundgang, nur noch beim Vergleich.'}),
         el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bAusrichten',onclick:()=>vergleichZeigen(true)},'Vergleich ausrichten'),el('button',{class:'btn klein',type:'button',onclick:()=>vergleichZeigen(false)},'Vergleich ansehen')));
       else if(!wahl.length)s.append(el('p',{class:'leise',text:'Liegen Fotos eines zweiten Ortstermins in einem eigenen Unterordner (z. B. „Fotos\\_360\\Termin 2“), kannst du hier den früheren Stand zuordnen.'}));}
+    s.append(el('h3',{text:'Ganzer Rundgang'}));
+    {const lg=S.rg.logo||{an:false,groesse:24},an=el('input',{type:'checkbox',id:'logoAn',checked:!!lg.an});
+      an.onchange=()=>{S.rg.logo={an:an.checked,groesse:zahl(lg.groesse,24)};geaendert();melde(an.checked?'Das Spektron-Logo wird unten in alle Bilder gesetzt …':'Logo am Boden entfernt.');};
+      s.append(el('label',{class:'haken',for:'logoAn'},an,' Spektron-Logo am Boden (deckt Stativ und Schatten ab)'));
+      if(lg.an){const sel=el('select',{id:'logoGroesse','aria-label':'Größe des Logos'},...LOGO_GROESSEN.map(([t,g])=>el('option',{value:String(g),text:'Größe: '+t})));sel.value=String(logoGrad());
+        sel.onchange=()=>{S.rg.logo={an:true,groesse:+sel.value};geaendert();};s.append(sel);}}
     s.append(el('h3',{text:'Durchgänge von hier'}));
     const andere=v.filter(x=>x.id!==r.id);
     if(!andere.length)s.append(el('p',{class:'leise',text:'Für Durchgänge braucht es mindestens zwei Räume.'}));
@@ -1300,7 +1492,7 @@ function seiteFuellen(){
   }
   if(!bearb&&r&&(r.notizen||[]).length){
     s.append(el('h3',{text:'Notizen hier'}));
-    for(const n of r.notizen)s.append(el('div',{class:'nz','data-id':n.id,title:'Im Bild zeigen',onclick:()=>notizZeigen(n)},el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:NOTIZ_ART[n.art].name+': '+notizText(n)})));
+    for(const n of r.notizen)s.append(el('div',{class:'nz','data-id':n.id,title:n.art==='karte'?'Karte öffnen':'Im Bild zeigen',onclick:()=>{notizZeigen(n);if(n.art==='karte')karteOeffnen(n);}},el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:NOTIZ_ART[n.art].name+': '+notizText(n)})));
   }
   if(!bearb&&r&&S.plan)probenSeite(s,r,false);
   s.append(el('h3',{text:bearb?'Alle Räume (Reihenfolge, ein-/ausblenden)':'Räume'}));
@@ -1340,7 +1532,7 @@ function rundgangZeigen(){
   $('weitergeben').disabled=!v.length;
   if(!v.length){seiteFuellen();viewerZu();startZeigen({eyebrow:'Projekt',titel:S.name,text:'Es gibt noch keinen Raum, der gezeigt werden kann. Sieh dir die gelben Hinweise rechts an.',knoepfe:[{text:'360°-Fotos hinzufügen …',primary:true,aktion:()=>$('fotoWahl').click()},{text:'Neu einlesen',aktion:()=>neuEinlesen()}]});return;}
   $('start').classList.add('weg');
-  S.aktuell=null;viewerNeu();seiteFuellen();
+  S.aktuell=null;viewerNeu();seiteFuellen();texturenAuffrischen();
 }
 
 /* ---------- Modus ---------- */
@@ -1413,8 +1605,8 @@ function beispielPlan(){
 }
 async function beispielZeigen(){
   allesLeeren();S.demo=true;S.name='Beispiel-Rundgang';S.nr='';
-  const rg=leererRundgang();rg.zaehler={raum:2,durchgang:2,notiz:1};rg.start='r1';
-  rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],notizen:[{id:'n1',art:'befund',text:'Rußfahne über der Tür (Beispiel)',yaw:-8,pitch:24}],kopie:{},plan:{g:'p',x:260,y:300,pw:1000,ph:600,nord:0}},
+  const rg=leererRundgang();rg.zaehler={raum:2,durchgang:2,notiz:2,pix:0};rg.start='r1';
+  rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],notizen:[{id:'n1',art:'befund',text:'Rußfahne über der Tür (Beispiel)',yaw:-8,pitch:24},{id:'n2',art:'karte',titel:'Steckdose (Beispiel)',text:'Verschmorte Doppelsteckdose neben der Tür – vermutlicher Ausgangspunkt. Ein Klick auf eine Info-Karte zeigt Fotos und Text.',medien:[{pfad:'Beispiel/Steckdose.jpg',typ:'foto'}],yaw:30,pitch:-12}],kopie:{},plan:{g:'p',x:260,y:300,pw:1000,ph:600,nord:0}},
              {id:'r2',titel:'Flur (Beispiel)',datei:'Flur.jpg',blick:{yaw:180,pitch:0,hfov:100},durchgaenge:[{id:'d2',ziel:'r1',pitch:-2,yaw:-90}],kopie:{},plan:{g:'p',x:740,y:300,pw:1000,ph:600,nord:-90}}];
   S.rg=rg;
   const bsp={usage:'residential',parameter:'*',scales:{}};
@@ -1423,6 +1615,10 @@ async function beispielZeigen(){
     {id:'s2',label:'P2',x:400,y:470,surface:'wall',lab:{art:'Chlorid',werte:[{p:'Chlorid',r:'3,2',u:'µg/cm²'}]}},
     {id:'s3',label:'P3',x:860,y:140,surface:'floor',typ:'PAK'}].map((m,i)=>probeAusMarker(m,i,bsp))}]};
   const b1=await beispielBild('Küche','#e9d9c0',.5),b2=await beispielBild('Flur','#d5e2ee',.25);
+  {const c=document.createElement('canvas');c.width=800;c.height=600;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,800,600);g.addColorStop(0,'#e8e2d6');g.addColorStop(1,'#a89c88');x.fillStyle=g;x.fillRect(0,0,800,600);
+    x.fillStyle='#fff';x.fillRect(250,170,300,260);x.strokeStyle='#999';x.lineWidth=6;x.strokeRect(250,170,300,260);x.fillStyle='#2b2520';x.beginPath();x.arc(330,300,45,0,7);x.arc(470,300,45,0,7);x.fill();
+    x.fillStyle='rgba(30,22,16,.55)';x.beginPath();x.ellipse(400,180,190,90,0,0,7);x.fill();x.fillStyle='#21303e';x.font='bold 30px sans-serif';x.fillText('Beispielfoto',300,520);
+    S.medienUrls.set('Beispiel/Steckdose.jpg',URL.createObjectURL(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))));}
   S.urls.set('r1',URL.createObjectURL(b1));S.urls.set('r2',URL.createObjectURL(b2));S.vorschau.set('r1',S.urls.get('r1'));S.vorschau.set('r2',S.urls.get('r2'));
   rundgangZeigen();
 }
@@ -1433,9 +1629,9 @@ const htmlText=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 /** Baut den Rundgang als eigenständige HTML-Datei: Pannellum, Bilder (Arbeitskopien) und Räume stecken darin. */
 const NOTIZ_CSS=`.notiz{width:26px;height:26px;cursor:pointer}
 .notiz .punkt{width:26px;height:26px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 14px/22px "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
-.notiz-befund .punkt{background:#c0392b}.notiz-messwert .punkt{background:#2f6fb3}.notiz-notiz .punkt{background:#d49a00}
+.notiz-befund .punkt{background:#c0392b}.notiz-messwert .punkt{background:#2f6fb3}.notiz-notiz .punkt{background:#d49a00}.notiz-karte .punkt{background:#13857a}
 .notiz .blase{position:absolute;left:32px;top:-3px;background:#fff;color:#21303e;border-left:4px solid #888;padding:5px 9px;border-radius:6px;font:13px/1.35 "Segoe UI",system-ui,sans-serif;white-space:pre-wrap;width:max-content;max-width:260px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
-.notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}
+.notiz-befund .blase{border-color:#c0392b}.notiz-messwert .blase{border-color:#2f6fb3}.notiz-notiz .blase{border-color:#d49a00}.notiz-karte .blase{border-color:#13857a}
 .notiz .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
 .notiz:hover .blase,.notiz.offen .blase{display:block}`;
 const PROBE_CSS=`.probe{width:28px;height:28px;cursor:pointer}
@@ -1444,16 +1640,32 @@ const PROBE_CSS=`.probe{width:28px;height:28px;cursor:pointer}
 .probe .blase{position:absolute;left:34px;top:-3px;background:#fff;color:#21303e;border-left:5px solid #888;padding:5px 9px;border-radius:6px;font:13px/1.35 "Segoe UI",system-ui,sans-serif;white-space:pre-wrap;width:max-content;max-width:280px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
 .probe .blase b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b8199;font-weight:600}
 .probe:hover .blase,.probe.offen .blase{display:block}`;
+const VIDEO_MAX=60*1048576;
+/** Fotos einer Karte verkleinert (höchstens 1600 Bildpunkte), Videos unverändert bis 60 MB – fehlende oder zu große werden gemeldet. */
+async function medienEinpacken(n,hinweise){
+  const out=[];
+  for(const m of n.medien||[]){const name=m.pfad.split('/').pop(),f=await medienDatei(m.pfad);
+    if(!f){hinweise.push(`„${name}“ fehlt im Ordner „Fotos“ und ist nicht in der Datei.`);continue;}
+    if(m.typ==='video'){if(f.size>VIDEO_MAX){hinweise.push(`Das Video „${name}“ ist größer als 60 MB und wurde weggelassen.`);continue;}
+      out.push({typ:'video',name,src:await blobZuDataUrl(f.type?f:new Blob([f],{type:'video/mp4'}))});continue;}
+    try{const bmp=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+      c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);if(bmp.close)bmp.close();out.push({typ:'foto',name,src:c.toDataURL('image/jpeg',.85)});}
+    catch{hinweise.push(`„${name}“ lässt sich nicht als Bild lesen.`);}}
+  return out;
+}
 async function weitergabeBauen(opt={}){
-  const mitNotizen=opt.notizen!==false;
+  const mitNotizen=opt.notizen!==false,hinweise=[];
   const v=sichtbar();const raeume=[];
   let i=0;for(const r of v){i++;arbeit(`Bild ${i} von ${v.length} wird eingepackt …`,(i-1)/v.length);
-    const blob=await (await fetch(S.urls.get(r.id))).blob();
+    const blob=await texturBlob(r);
     const e={id:r.id,titel:r.titel,bild:await blobZuDataUrl(blob),blick:r.blick,durchgaenge:r.durchgaenge.filter(d=>v.some(x=>x.id===zielVon(d.ziel))).map(d=>({ziel:zielVon(d.ziel),pitch:d.pitch,yaw:d.yaw}))};
     const vor=vorherVon(r);
-    if(vor)e.vorher={bild:await blobZuDataUrl(await (await fetch(S.urls.get(vor.id))).blob()),titel:vor.titel,stand:standText(vor),versatz:zahl(r.vorher.versatz),standNach:standText(r)};
+    if(vor)e.vorher={bild:await blobZuDataUrl(await texturBlob(vor)),titel:vor.titel,stand:standText(vor),versatz:zahl(r.vorher.versatz),standNach:standText(r)};
     if(opt.proben===true){const l=probenIn(r).hier;if(l.length)e.proben=l.map(x=>({label:x.p.label,titel:'Probe '+probeKurz(x.p),text:[SURFACE_NAMES[x.p.flaeche],x.p.raum].filter(Boolean).join(' · ')+'\n'+(x.p.b.text?x.p.b.param+': '+x.p.b.text+'\n':'')+x.p.b.stufe,farbe:x.p.b.farbe,form:x.p.form,yaw:x.yaw,pitch:x.pitch}));}
-    if(mitNotizen&&(r.notizen||[]).length)e.notizen=r.notizen.map(n=>({art:n.art,name:NOTIZ_ART[n.art].name,zeichen:NOTIZ_ART[n.art].zeichen,text:notizText(n),yaw:n.yaw,pitch:n.pitch}));
+    if(mitNotizen&&(r.notizen||[]).length){e.notizen=[];
+      for(const n of r.notizen){const x={art:n.art,name:NOTIZ_ART[n.art].name,zeichen:NOTIZ_ART[n.art].zeichen,text:notizText(n)+(n.art==='karte'?'\n(anklicken für mehr)':''),yaw:n.yaw,pitch:n.pitch};
+        if(n.art==='karte'){arbeit(`Karte „${notizText(n)}“ wird eingepackt …`,(i-1)/v.length);x.karte={titel:n.titel||'',text:n.text||'',medien:await medienEinpacken(n,hinweise)};}
+        e.notizen.push(x);}}
     const g=r.plan&&geschoss(r.plan.g);
     if(g){const p=kartePunkte(g).find(x=>x.id===r.id);if(p)e.plan={g:g.key,x:r2(p.x),y:r2(p.y),...(Number.isFinite(p.nord)?{nord:p.nord}:{})};}
     raeume.push(e);}
@@ -1488,6 +1700,7 @@ html,body{height:100%;margin:0;font-family:"Segoe UI",system-ui,sans-serif;backg
 .pnlm-panorama-info{display:none!important}
 ${NOTIZ_CSS}
 ${PROBE_CSS}
+${KF_CSS}
 ${VG_CSS}
 #vgKnopf{position:absolute;right:12px;top:56px;z-index:3;border:1px solid rgba(255,255,255,.5);background:rgba(20,30,45,.85);color:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;display:none}
 #vergleich{display:none}#vergleich.vg{display:block}
@@ -1506,10 +1719,13 @@ ${VG_CSS}
 <script>
 var D=${json};
 var titel={};D.raeume.forEach(function(r){titel[r.id]=r.titel;});
+${karteFensterBauen.toString()}
+var kfEl=null;function kfZu(){if(kfEl){kfEl.parentNode.removeChild(kfEl);kfEl=null;}}function kfAuf(k){kfZu();kfEl=karteFensterBauen(document.body,k,kfZu);}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')kfZu();});
 var scenes={};D.raeume.forEach(function(r){var b=r.blick||{};scenes[r.id]={type:'equirectangular',panorama:r.bild,title:r.titel,yaw:+b.yaw||0,pitch:+b.pitch||0,hfov:+b.hfov||100,
   hotSpots:r.durchgaenge.map(function(d){return{pitch:d.pitch,yaw:d.yaw,cssClass:'durchgang',clickHandlerFunc:function(){v.loadScene(d.ziel);},
     createTooltipFunc:function(div){var k=document.createElement('div');k.className='kreis';k.textContent='\\u279c';var s=document.createElement('div');s.className='schild';s.textContent=titel[d.ziel];div.appendChild(k);div.appendChild(s);}};}).concat((r.notizen||[]).map(function(n){var ich;return{pitch:n.pitch,yaw:n.yaw,cssClass:'notiz notiz-'+n.art,
-    clickHandlerFunc:function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var auf=!ich.classList.contains('offen');[].forEach.call(document.querySelectorAll('.notiz.offen'),function(x){x.classList.remove('offen');});if(auf)ich.classList.add('offen');},
+    clickHandlerFunc:function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();if(n.karte){kfAuf(n.karte);return;}var auf=!ich.classList.contains('offen');[].forEach.call(document.querySelectorAll('.notiz.offen'),function(x){x.classList.remove('offen');});if(auf)ich.classList.add('offen');},
     createTooltipFunc:function(div){ich=div;var p=document.createElement('div');p.className='punkt';p.textContent=n.zeichen;var b=document.createElement('div');b.className='blase';var k=document.createElement('b');k.textContent=n.name;b.appendChild(k);b.appendChild(document.createTextNode(n.text));div.appendChild(p);div.appendChild(b);}};})).concat((r.proben||[]).map(function(n){var ich;return{pitch:n.pitch,yaw:n.yaw,cssClass:'probe probe-'+n.form,
     clickHandlerFunc:function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var auf=!ich.classList.contains('offen');[].forEach.call(document.querySelectorAll('.probe.offen'),function(x){x.classList.remove('offen');});if(auf)ich.classList.add('offen');},
     createTooltipFunc:function(div){ich=div;var m=document.createElement('div');m.className='mark';m.style.background=n.farbe;m.textContent=n.label||'P';var b=document.createElement('div');b.className='blase';b.style.borderColor=n.farbe;var k=document.createElement('b');k.textContent=n.titel;b.appendChild(k);b.appendChild(document.createTextNode(n.text));div.appendChild(m);div.appendChild(b);}};}))};});
@@ -1555,7 +1771,7 @@ kc.onclick=function(e){if(!lage||!gz)return;var b=kc.getBoundingClientRect(),mx=
 document.getElementById('kg').onclick=function(){kk.classList.toggle('gross');letzt='';};
 <\/script></body></html>`;
   arbeit(null);
-  return new Blob([html],{type:'text/html'});
+  const fertig=new Blob([html],{type:'text/html'});fertig.hinweise=hinweise;return fertig;
 }
 /** Vor dem Weitergeben fragen, was mit hinein soll – nur wenn es etwas zu wählen gibt. */
 function weitergeben(){
@@ -1576,7 +1792,7 @@ async function weitergebenJetzt(opt){
   try{
     if(ziel){const w=await ziel.createWritable();await w.write(blob);await w.close();}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
-    melde(`Rundgang gespeichert (${mb} MB). Die Datei lässt sich ohne Spektron in jedem Browser öffnen – per Doppelklick, auch am Handy.`,9000);
+    melde(`Rundgang gespeichert (${mb} MB). Die Datei lässt sich ohne Spektron in jedem Browser öffnen – per Doppelklick, auch am Handy.`+(blob.hinweise&&blob.hinweise.length?' Achtung: '+blob.hinweise.join(' '):''),blob.hinweise&&blob.hinweise.length?16000:9000);
   }catch(e){melde('Speichern fehlgeschlagen: '+(e.message||e),9000);}
 }
 $('weitergeben').onclick=()=>weitergeben();

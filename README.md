@@ -13,6 +13,27 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.6.0 (07.12.2026) – Info-Karten, Logo am Boden, Verpixeln (Ideen wie bei Kuula)
+
+Auf Bastis Wunsch „ein Tool wie kuula.co“ (Mockup 07.12.2026); umgesetzt die drei empfohlenen Teile. „Teilen per Link“ wartet
+(bräuchte einen Server und eine Datenschutz-Klärung). Noch nicht mit echten X4-Air-Fotos geprüft.
+
+- **Info-Karte** als neue Notiz-Art (türkis, ☰): Titel, Beschreibung (bis 1000 Zeichen) und bis zu 8 Fotos oder Videos aus dem
+  Ordner „Fotos“ des Projekts (oberste Ebene und eine Ebene Unterordner, ohne `_360`, `360`, `_aussortiert`, `_Originale`).
+  Ansehen: Klick auf den Punkt öffnet ein Fenster mit Blättern (‹ ›, „1 / 3“), Esc schließt. Die Dateien werden nur gelesen.
+- **Spektron-Logo am Boden** (Bearbeiten → „Ganzer Rundgang“, Größe klein/mittel/groß = 18°/24°/32° um den Nadir): weiße Scheibe
+  mit Logo, deckt Stativ und Schatten ab. Gilt für alle Räume, auch Vorher-Bilder, Weitergabe und „Ansicht als Foto“.
+- **Verpixeln** (Bearbeiten → „+ Stelle verpixeln“, dann ins Bild klicken; Größe 2–30°, Vorgabe 8°): grobe Klötzchen über Gesicht,
+  Kennzeichen oder Namensschild. Wirkt in der Anzeige, in „Ansicht als Foto“ und in der Weitergabe. Original und Arbeitskopie
+  bleiben unverändert – das veränderte Bild wird nur im Speicher gerechnet.
+- **Weitergabe:** Info-Karten mit Fotos (verkleinert auf 1600 px) und Videos (bis 60 MB je Video) in der einen HTML-Datei;
+  fehlende oder zu große Dateien werden nach dem Speichern genannt.
+- **Dateiformat 2** (`version: 2`, neu `logo`, `raeume[].verpixeln`, `notizen[].titel/medien`). Eine ältere RundgangKit-Fassung öffnet
+  die Datei nicht, sondern bittet um Neuladen (Strg + F5) – so gehen keine Karten verloren.
+
+![Info-Karte](docs/info-karte.png)
+![Logo am Boden](docs/logo-boden.png)
+
 ## 0.5.0 (05.12.2026) – Proben aus PlanKit im Bild
 
 Plan: `claude/rundgangkit-ausbau-plan.md`, Punkt 3 (F5–F7 wie empfohlen). Noch nicht mit echten X4-Air-Fotos geprüft.

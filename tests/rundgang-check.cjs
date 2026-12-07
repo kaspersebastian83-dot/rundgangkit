@@ -533,6 +533,115 @@ const schritt=t=>console.log('✓ '+t);
   assert.ok(!(await lies(page,`_Spektron/PlanKit/Probenplan ${PB}.probenplan`,PB)).text.includes('zeigen'),'PlanKit-Datei verändert');
   schritt('Proben aus PlanKit im Bild: Lage aus Plan und Maßstab (Boden/Decke/Wand, Kamerahöhe änderbar), Farbe nach Laborergebnis (Nutzung „Wohnen“), ohne Ergebnis grau, je Raum verschieben/ausblenden/„auch hier zeigen“, Weitergabe nur mit Haken (Vorgabe aus)');
 
+  // 8e) Info-Karten mit Fotos/Video, Verpixeln, Logo am Boden (0.6.0)
+  const KB='26.0705 Kartenbild Dr.Ka';
+  const videoOk=await page.evaluate(async P=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const pj=await a.getDirectoryHandle(P,{create:true});
+    await pj.getDirectoryHandle('_Spektron',{create:true});const fo=await pj.getDirectoryHandle('Fotos',{create:true}),f=await fo.getDirectoryHandle('_360',{create:true});
+    const schreibe=async(d,n,b)=>{const w=await (await d.getFileHandle(n,{create:true})).createWritable();await w.write(b);await w.close();};
+    // 360°-Bild mit Streifen in der Mitte (yaw 0, pitch 0): verpixelt werden sie grau
+    const c=new OffscreenCanvas(2048,1024),x=c.getContext('2d');x.fillStyle='#7a8';x.fillRect(0,0,2048,1024);
+    for(let u=824;u<1224;u+=8){x.fillStyle='#000';x.fillRect(u,412,4,200);x.fillStyle='#fff';x.fillRect(u+4,412,4,200);}
+    await schreibe(f,'Raum.jpg',await c.convertToBlob({type:'image/jpeg',quality:.95}));
+    const foto=async(w,h,farbe)=>{const k=new OffscreenCanvas(w,h),y=k.getContext('2d');y.fillStyle=farbe;y.fillRect(0,0,w,h);return k.convertToBlob({type:'image/jpeg'});};
+    await schreibe(fo,'Steckdose.jpg',await foto(800,600,'#c33'));
+    await schreibe(await fo.getDirectoryHandle('Termin 1',{create:true}),'Detail.jpg',await foto(400,300,'#33c'));
+    await schreibe(await fo.getDirectoryHandle('_aussortiert',{create:true}),'weg.jpg',await foto(100,100,'#000'));
+    // kurzes echtes Video (WebM) aus einem Canvas
+    let video=null;
+    try{const vc=document.createElement('canvas');vc.width=160;vc.height=120;const vx=vc.getContext('2d');const st=vc.captureStream(10),rec=new MediaRecorder(st,{mimeType:'video/webm'}),teile=[];
+      rec.ondataavailable=e=>teile.push(e.data);let i=0;const t=setInterval(()=>{vx.fillStyle=i++%2?'#f80':'#08f';vx.fillRect(0,0,160,120);},50);
+      rec.start();await new Promise(ok=>setTimeout(ok,700));rec.stop();await new Promise(ok=>rec.onstop=ok);clearInterval(t);video=new Blob(teile,{type:'video/webm'});}catch(e){}
+    await schreibe(fo,'Brand.webm',video||new Blob(['kein Video'],{type:'video/webm'}));
+    return !!video&&video.size>0;
+  },KB);
+  await page.goto(url+'#projekt='+encodeURIComponent(KB));
+  await page.waitForFunction(()=>S.rg&&S.rg.raeume.length===1&&S.viewer&&S.viewer.isLoaded&&S.viewer.isLoaded(),null,{timeout:30000});
+  const KR=await page.evaluate(()=>S.rg.raeume[0].id);
+  // Karte anlegen
+  await page.click('#mBearbeiten');await page.waitForFunction(()=>S.viewer.isLoaded()&&document.getElementById('bNotiz'));
+  await page.evaluate(()=>S.viewer.lookAt(0,40,100,false));await page.waitForTimeout(200);
+  await page.click('#bNotiz');const pz=await page.locator('#pano').boundingBox();await page.mouse.click(pz.x+pz.width/2,pz.y+pz.height/2);
+  await page.waitForSelector('#menue.auf #nzArt');await page.selectOption('#nzArt','karte');
+  assert.equal(await page.isVisible('#nzTitel'),true);assert.equal(await page.isVisible('#nzWert'),false);
+  await page.waitForFunction(()=>document.querySelectorAll('#nzMedienWahl option').length>1);
+  const wahl=await page.locator('#nzMedienWahl option').evaluateAll(o=>o.map(x=>x.value).filter(Boolean));
+  assert.deepEqual(wahl,['Brand.webm','Steckdose.jpg','Termin 1/Detail.jpg'],'Auswahl: '+wahl);   // ohne _360 und _aussortiert
+  await page.fill('#nzTitel','Steckdose Arbeitsplatte');
+  for(const v of ['Steckdose.jpg','Brand.webm','Termin 1/Detail.jpg'])await page.selectOption('#nzMedienWahl',v);
+  assert.equal(await page.locator('#nzMedien .mz').count(),3);
+  await page.fill('#nzText','Verschmorte Doppelsteckdose.');await page.click('#nzOk');
+  await page.waitForFunction(id=>{const n=(raum(id).notizen||[])[0];return n&&n.art==='karte'&&S.viewer.isLoaded();},KR);
+  assert.deepEqual(await page.evaluate(id=>{const n=raum(id).notizen[0];return [n.titel,n.text,n.medien.map(m=>m.typ+':'+m.pfad).join('|')];},KR),['Steckdose Arbeitsplatte','Verschmorte Doppelsteckdose.','foto:Steckdose.jpg|video:Brand.webm|foto:Termin 1/Detail.jpg']);
+  // Ansehen: Klick öffnet das Fenster, blättern, Esc schließt
+  await page.click('#mAnsehen');await page.waitForFunction(()=>S.viewer.isLoaded()&&document.querySelector('#pano .notiz-karte'));
+  await page.locator('#pano .notiz-karte').click({force:true});
+  await page.waitForFunction(()=>{const i=document.querySelector('#bild .kf img');return i&&i.naturalWidth===800;});
+  assert.match(await page.locator('#bild .kf .kfText').textContent(),/Steckdose Arbeitsplatte.*Verschmorte/);
+  assert.equal(await page.locator('#bild .kf .kfZahl').textContent(),'1 / 3');
+  await shot('8e-karte');
+  await page.click('#bild .kf [aria-label="Nächstes"]');assert.equal(await page.locator('#bild .kf video').count(),1);
+  await page.click('#bild .kf [aria-label="Nächstes"]');await page.waitForFunction(()=>{const i=document.querySelector('#bild .kf img');return i&&i.naturalWidth===400;});
+  await page.keyboard.press('Escape');assert.equal(await page.locator('#bild .kf').count(),0);
+  // Verpixeln: Stelle in der Bildmitte
+  const streifen=async(src)=>page.evaluate(async src=>{const b=await (await fetch(src)).blob(),bm=await createImageBitmap(b),c=new OffscreenCanvas(bm.width,bm.height),x=c.getContext('2d');x.drawImage(bm,0,0);
+    const d=x.getImageData(Math.round(bm.width/2)-40,Math.round(bm.height/2),80,1).data;let lo=255,hi=0;for(let i=0;i<d.length;i+=4){lo=Math.min(lo,d[i]);hi=Math.max(hi,d[i]);}return hi-lo;},src);
+  assert.ok(await streifen(await page.evaluate(id=>S.urls.get(id),KR))>150,'Testbild hat keine Streifen');
+  await page.click('#mBearbeiten');await page.waitForFunction(()=>S.viewer.isLoaded()&&document.getElementById('bPix'));
+  await page.evaluate(()=>S.viewer.lookAt(0,0,100,false));await page.waitForTimeout(200);
+  await page.click('#bPix');assert.match(await page.locator('#hinweis').textContent(),/Gesicht, Kennzeichen/);
+  await page.mouse.click(pz.x+pz.width/2,pz.y+pz.height/2);
+  await page.waitForFunction(id=>(raum(id).verpixeln||[]).length===1,KR);
+  const pv=await page.evaluate(id=>raum(id).verpixeln[0],KR);assert.ok(Math.abs(pv.yaw)<2&&Math.abs(pv.pitch)<2&&pv.groesse===8,JSON.stringify(pv));
+  await page.evaluate(()=>texturenAuffrischen());await page.waitForFunction(id=>S.textur.get(id)&&S.textur.get(id).url&&S.viewer.isLoaded(),KR);
+  assert.ok(await streifen(await page.evaluate(id=>S.textur.get(id).url,KR))<60,'nicht verpixelt');
+  assert.equal(await page.evaluate(id=>S.viewer.getConfig().panorama===S.textur.get(id).url,KR),true,'Anzeige zeigt nicht das verpixelte Bild');
+  assert.equal(await page.locator('#pano .pixmarke').count(),1);
+  await page.click('.nz[data-id="v1"] button[title="Größer"]');await page.waitForFunction(id=>raum(id).verpixeln[0].groesse===10,KR);
+  // Solange das verpixelte Bild fehlt (z. B. gleich nach dem Öffnen), zeigt die Anzeige nie das unbearbeitete Bild
+  assert.equal(await page.evaluate(id=>{const r=raum(id),t=S.textur.get(id);S.textur.delete(id);const u=texturUrl(r);S.textur.set(id,t);return u!==S.urls.get(id)&&u.startsWith('data:image/jpeg');},KR),true,'unverpixeltes Bild als Ersatz');
+  // Nahe am Pol (Decke): die ganze Kugelkappe wird verpixelt, nicht nur ein Streifen
+  const polRest=await page.evaluate(()=>{const w=1024,h=512,img=new ImageData(w,h);for(let i=0;i<img.data.length;i+=4){img.data[i]=(i*7919)%251;img.data[i+1]=(i*104729)%241;img.data[i+2]=(i*1299709)%239;img.data[i+3]=255;}
+    const vor=new Uint8ClampedArray(img.data),G=Math.PI/180,p={yaw:40,pitch:85,groesse:30};bildPatchen(img,{verpixeln:[p]},null);
+    let innen=0,gleich=0;for(let v=0;v<h;v++)for(let u=0;u<w;u++){const lat=(90-(v+.5)/h*180)*G,lon=((u+.5)/w-.5)*2*Math.PI;
+      if(Math.sin(lat)*Math.sin(p.pitch*G)+Math.cos(lat)*Math.cos(p.pitch*G)*Math.cos(lon-p.yaw*G)<Math.cos(p.groesse*G))continue;innen++;const i=(v*w+u)*4;if(img.data[i]===vor[i]&&img.data[i+1]===vor[i+1])gleich++;}
+    return gleich/innen;});
+  assert.ok(polRest<.02,'am Pol unverpixelte Bildpunkte: '+polRest);
+  // Logo am Boden
+  await page.check('#logoAn');await page.waitForFunction(()=>S.rg.logo&&S.rg.logo.an&&document.getElementById('logoGroesse'));
+  await page.evaluate(()=>texturenAuffrischen());await page.waitForFunction(id=>{const t=S.textur.get(id);return t&&t.url&&t.key.endsWith('|24')&&S.viewer.isLoaded();},KR);
+  const boden=await page.evaluate(async id=>{const bm=await createImageBitmap(S.textur.get(id).blob),c=new OffscreenCanvas(bm.width,bm.height),x=c.getContext('2d');x.drawImage(bm,0,0);
+    const v=Math.round((90+72)/180*bm.height),p=x.getImageData(Math.round(bm.width*.25),v,1,1).data,q=x.getImageData(Math.round(bm.width*.25),Math.round(bm.height*.6),1,1).data;return [...p.slice(0,3),...q.slice(0,3)];},KR);
+  assert.ok(boden.slice(0,3).every(c=>c>230),'Logo-Scheibe nicht weiß: '+boden);assert.ok(boden[4]>120&&boden[3]<160,'Bild über dem Logo verändert: '+boden);
+  await page.evaluate(()=>S.viewer.lookAt(-90,0,110,false));await page.waitForTimeout(300);await shot('8e-logo');
+  // Ansicht als Foto: auch verpixelt
+  await page.evaluate(()=>S.viewer.lookAt(0,0,60,false));await page.waitForTimeout(200);
+  await page.evaluate(()=>{S.letzteAnsicht=null;});await page.click('#bFoto');await page.waitForFunction(()=>S.letzteAnsicht&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+  const ansicht=await page.evaluate(async([P,n])=>{let d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');d=await (await (await d.getDirectoryHandle(P)).getDirectoryHandle('Fotos')).getDirectoryHandle('360 Ansichten');
+    const bm=await createImageBitmap(await (await d.getFileHandle(n)).getFile()),c=new OffscreenCanvas(bm.width,bm.height),x=c.getContext('2d');x.drawImage(bm,0,0);
+    const q=x.getImageData(bm.width/2-50,bm.height/2,100,1).data;let lo=255,hi=0;for(let i=0;i<q.length;i+=4){lo=Math.min(lo,q[i]);hi=Math.max(hi,q[i]);}return hi-lo;},[KB,await page.evaluate(()=>S.letzteAnsicht)]);
+  assert.ok(ansicht<60,'Ansicht als Foto nicht verpixelt: '+ansicht);
+  // Gespeichert: Format 2, Karte, Stelle, Logo
+  await page.waitForTimeout(900);
+  const kg=JSON.parse((await lies(page,'_Spektron/RundgangKit/_Rundgang.json',KB)).text);
+  assert.equal(kg.version,2);assert.deepEqual(kg.logo,{an:true,groesse:24});assert.equal(kg.raeume[0].verpixeln[0].groesse,10);assert.equal(kg.raeume[0].notizen[0].medien.length,3);
+  // Weitergabe: Karte mit Fotos und Video, Bild verpixelt mit Logo
+  const kHtml=await page.evaluate(async()=>{const b=await weitergabeBauen({});return {t:await b.text(),h:b.hinweise};});
+  assert.deepEqual(kHtml.h,[]);assert.ok(kHtml.t.includes('data:video/webm'),'Video fehlt in der Datei');
+  fs.writeFileSync(path.join(out,'weitergabe-karte.html'),kHtml.t);
+  const p6=await neueSeite();await p6.goto(basis+'/tests/out/weitergabe-karte.html');
+  await p6.waitForFunction(()=>typeof v==='object'&&v.isLoaded&&v.isLoaded()&&document.querySelector('.notiz-karte'),null,{timeout:30000});
+  await p6.evaluate(()=>v.lookAt(0,40,100,false));await p6.waitForTimeout(300);
+  await p6.locator('.notiz-karte').click({force:true});await p6.waitForFunction(()=>{const i=document.querySelector('.kf img');return i&&i.naturalWidth===800;});
+  await p6.click('.kf [aria-label="Nächstes"]');assert.equal(await p6.locator('.kf video').count(),1);
+  await p6.keyboard.press('Escape');assert.equal(await p6.locator('.kf').count(),0);
+  const exStreifen=await p6.evaluate(async()=>{const bm=await createImageBitmap(await (await fetch(D.raeume[0].bild)).blob()),c=new OffscreenCanvas(bm.width,bm.height),x=c.getContext('2d');x.drawImage(bm,0,0);
+    const d=x.getImageData(bm.width/2-40,bm.height/2,80,1).data;let lo=255,hi=0;for(let i=0;i<d.length;i+=4){lo=Math.min(lo,d[i]);hi=Math.max(hi,d[i]);}return hi-lo;});
+  assert.ok(exStreifen<110,'Weitergabe nicht verpixelt: '+exStreifen); // unverpixelt ~255; JPEG-Ränder der Blöcke heben den Wert etwas
+  await p6.close();
+  // Original und Arbeitskopie bleiben unverändert
+  assert.ok(await streifen(await page.evaluate(id=>S.urls.get(id),KR))>150,'Arbeitskopie verändert');
+  schritt(`Info-Karte mit 2 Fotos und Video${videoOk?'':' (Testvideo nur Platzhalter)'} (Auswahl aus „Fotos“ ohne _360/_aussortiert), Fenster mit Blättern, Verpixeln (Rundgang, Ansicht als Foto, Weitergabe), Spektron-Logo am Boden, Format 2 gespeichert`);
+
   // 9) Beispiel ohne Projekt
   await page.goto(url);await page.click('text=Beispiel ansehen');
   await page.waitForFunction(()=>S.demo&&S.viewer&&S.viewer.isLoaded());
