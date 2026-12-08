@@ -756,6 +756,7 @@ function rundgangPruefen(o){
   o.raeume=Array.isArray(o.raeume)?o.raeume.filter(r=>r&&typeof r.id==='string'&&typeof r.datei==='string'):[];
   let maxR=0,maxD=0,maxN=0,maxP=0;
   if(o.logo&&typeof o.logo==='object')o.logo={an:!!o.logo.an,groesse:zahl(o.logo.groesse,24)};else delete o.logo;
+  if(o.pfadAus===true)o.pfadAus=true;else delete o.pfadAus;
   for(const r of o.raeume){
     r.titel=String(r.titel||titelAusDatei(r.datei));r.blick=r.blick&&typeof r.blick==='object'?r.blick:{yaw:0,pitch:0,hfov:100};
     r.durchgaenge=Array.isArray(r.durchgaenge)?r.durchgaenge.filter(d=>d&&typeof d.id==='string'&&typeof d.ziel==='string'):[];
@@ -1157,7 +1158,7 @@ function standZeigen(text){
 function geaendert(){speichern();viewerNeu();seiteFuellen();texturenAuffrischen();}
 
 /* ---------- 360°-Ansicht ---------- */
-function viewerZu(){vergleichZu();karteZu();$('bVergleich').hidden=true;if(S.viewer){try{S.viewer.destroy();}catch{}S.viewer=null;}$('pano').innerHTML='';$('karte').hidden=true;$('karteAuf').hidden=true;$('bFoto').hidden=true;}
+function viewerZu(){if(S.pfad){S.pfad.weg();S.pfad=null;}vergleichZu();karteZu();$('bVergleich').hidden=true;if(S.viewer){try{S.viewer.destroy();}catch{}S.viewer=null;}$('pano').innerHTML='';$('karte').hidden=true;$('karteAuf').hidden=true;$('bFoto').hidden=true;}
 function durchgangHotspot(r,d){
   const z=raum(zielVon(d.ziel));
   return{id:d.id,pitch:zahl(d.pitch),yaw:zahl(d.yaw),cssClass:'durchgang',
@@ -1246,6 +1247,42 @@ const KF_CSS=`.kf{position:absolute;inset:0;z-index:8;background:rgba(11,21,34,.
 .kf .kfArt{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#13857a;font-weight:700}
 .kf .kfFuss{display:flex;justify-content:flex-end;padding:0 18px 14px}.kf .kfFuss button{border:1px solid #c7d6e6;background:#fff;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}`;
 document.head.append(Object.assign(document.createElement('style'),{textContent:KF_CSS}));
+/* ---------- Pfad: „Weiter“/„Zurück“ am Bildrand, Übergang mit Blick zur Tür und Zoom ----------
+   Der Pfad ist die Reihenfolge der sichtbaren Räume. pfadBauen steht eigenständig (ES5) und steckt unverändert in der Weitergabe.
+   tuer(von,nach) liefert {yaw,pitch} des Durchgangs von „von“ nach „nach“ oder null. */
+const PFAD_CSS=`.pfadk{position:absolute;top:50%;z-index:4;transform:translateY(-50%);border:0;border-radius:24px;background:rgba(20,30,45,.82);color:#fff;font:600 14px/1.2 "Segoe UI",system-ui,sans-serif;padding:12px 16px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35);max-width:44%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfadk:hover,.pfadk:focus-visible{background:rgba(19,133,122,.95);outline:none}
+.pfadk.weiter{right:12px}.pfadk.zurueck{left:56px}
+.pfadk span{display:block;font-size:11px;font-weight:400;opacity:.8}
+.pfadzahl{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;background:rgba(20,30,45,.72);color:#fff;font:12px "Segoe UI",system-ui,sans-serif;padding:4px 10px;border-radius:12px;pointer-events:none}
+@media (max-width:600px){.pfadk{padding:10px 12px;font-size:13px}.pfadk.zurueck{left:48px}}`;
+document.head.append(Object.assign(document.createElement('style'),{textContent:PFAD_CSS}));
+function pfadBauen(box,v,pfad,tuer){
+  function knopf(kl){var b=document.createElement('button');b.type='button';b.className='pfadk '+kl;b.style.display='none';box.appendChild(b);return b;}
+  var zur=knopf('zurueck'),wei=knopf('weiter'),zahl=document.createElement('div'),laeuft=false;zahl.className='pfadzahl';zahl.style.display='none';box.appendChild(zahl);
+  function stelle(){var id=v.getScene();for(var i=0;i<pfad.length;i++)if(pfad[i].id===id)return i;return -1;}
+  function schrift(b,oben,unten){b.textContent='';var s=document.createElement('span');s.textContent=oben;b.appendChild(s);b.appendChild(document.createTextNode(unten));b.title=oben+' '+unten;}
+  function zeigen(){var i=pfad.length>1?stelle():-1;
+    zur.style.display=i>0?'block':'none';wei.style.display=i>=0&&i<pfad.length-1?'block':'none';zahl.style.display=i>=0?'block':'none';
+    if(i>0)schrift(zur,'\u2039 Zurück',pfad[i-1].titel);if(i>=0&&i<pfad.length-1)schrift(wei,'Weiter \u203a',pfad[i+1].titel);if(i>=0)zahl.textContent=(i+1)+' / '+pfad.length;}
+  function gehe(d){
+    if(laeuft)return;var i=stelle(),z=pfad[i+d];if(i<0||!z)return;laeuft=true;
+    var t=tuer(pfad[i].id,z.id),fertig=function(){laeuft=false;v.loadScene(z.id);};
+    setTimeout(function(){laeuft=false;},4000);
+    if(t){var y=+t.yaw,cy=v.getYaw();while(y-cy>180)y-=360;while(y-cy<-180)y+=360;
+      v.lookAt(+t.pitch,y,v.getHfov(),650,function(){v.lookAt(+t.pitch,y,40,550,fertig);});}
+    else v.lookAt(v.getPitch(),v.getYaw(),40,550,fertig);}
+  zur.onclick=function(){gehe(-1);};wei.onclick=function(){gehe(1);};
+  v.on('scenechange',zeigen);v.on('load',zeigen);zeigen();
+  return{gehe:gehe,zeigen:zeigen,weg:function(){[zur,wei,zahl].forEach(function(x){if(x.parentNode)x.parentNode.removeChild(x);});}};
+}
+const pfadAn=()=>!!S.rg&&!S.rg.pfadAus;
+function pfadNeu(){
+  if(S.pfad){S.pfad.weg();S.pfad=null;}
+  if(!S.viewer||S.modus!=='ansehen'||!pfadAn())return;
+  const v=sichtbar();if(v.length<2)return;
+  S.pfad=pfadBauen($('bild'),S.viewer,v.map(r=>({id:r.id,titel:r.titel})),(von,nach)=>{const d=(raum(von)||{durchgaenge:[]}).durchgaenge.find(x=>zielVon(x.ziel)===nach);return d?{yaw:d.yaw,pitch:d.pitch}:null;});
+}
 function karteFensterBauen(box,k,zu){
   var d=document,w=d.createElement('div'),b=d.createElement('div'),med=d.createElement('div'),tx=d.createElement('div'),fu=d.createElement('div'),i=0,m=k.medien||[];
   w.className='kf';w.setAttribute('role','dialog');w.setAttribute('aria-label',k.titel||'Info-Karte');b.className='kfBox';med.className='kfMedium';tx.className='kfText';fu.className='kfFuss';
@@ -1568,7 +1605,7 @@ function viewerNeu(blick){
   S.viewer.on('scenechange',id=>{vergleichZu(true);S.aktuell=id;S.setzen=null;S.karte.modus=null;karteFolgen();setzenAnzeigen();menueZu();seiteFuellen();
     if(S.rueckweg){const z=S.rueckweg;S.rueckweg=null;S.viewer.on('load',function einmal(){S.viewer.off('load',einmal);if(S.aktuell===id&&S.modus==='bearbeiten')setzenStarten(z);});}});
   S.viewer.on('error',t=>melde('Anzeige: '+t,8000));
-  $('bFoto').hidden=false;karteFolgen();karteZeigen();vergleichKnopf();
+  $('bFoto').hidden=false;karteFolgen();karteZeigen();vergleichKnopf();pfadNeu();
 }
 function zuRaum(id){if(!S.viewer||!raum(id))return;if(S.viewer.getScene()===id){const b=raum(id).blick||{};S.viewer.lookAt(zahl(b.pitch),zahl(b.yaw),zahl(b.hfov,100)||100,600);return;}S.viewer.loadScene(id);}
 
@@ -2065,6 +2102,9 @@ function seiteFuellen(){
       s.append(el('label',{class:'haken',for:'logoAn'},an,' Spektron-Logo am Boden (deckt Stativ und Schatten ab)'));
       if(lg.an){const sel=el('select',{id:'logoGroesse','aria-label':'Größe des Logos'},...LOGO_GROESSEN.map(([t,g])=>el('option',{value:String(g),text:'Größe: '+t})));sel.value=String(logoGrad());
         sel.onchange=()=>{S.rg.logo={an:true,groesse:+sel.value};geaendert();};s.append(sel);}}
+    {const an=el('input',{type:'checkbox',id:'pfadAn',checked:pfadAn()});
+      an.onchange=()=>{if(an.checked)delete S.rg.pfadAus;else S.rg.pfadAus=true;speichern();melde(an.checked?'Beim Ansehen stehen jetzt „Weiter“ und „Zurück“ am Bildrand – in der Reihenfolge der Räume unten.':'Keine Weiter-/Zurück-Pfeile mehr am Bildrand.');};
+      s.append(el('label',{class:'haken',for:'pfadAn'},an,' Pfad zum Durchklicken („Weiter“ am Bildrand, Reihenfolge wie die Räume unten)'));}
     s.append(el('h3',{text:'Durchgänge von hier'}));
     const andere=v.filter(x=>x.id!==r.id);
     if(!andere.length)s.append(el('p',{class:'leise',text:'Für Durchgänge braucht es mindestens zwei Räume.'}));
@@ -2083,7 +2123,7 @@ function seiteFuellen(){
     for(const n of r.notizen)s.append(el('div',{class:'nz','data-id':n.id,title:n.art==='karte'?'Karte öffnen':'Im Bild zeigen',onclick:()=>{notizZeigen(n);if(n.art==='karte')karteOeffnen(n);}},el('i',{style:'background:'+NOTIZ_ART[n.art].farbe}),el('span',{text:NOTIZ_ART[n.art].name+': '+notizText(n)})));
   }
   if(!bearb&&r&&S.plan)probenSeite(s,r,false);
-  s.append(el('h3',{text:bearb?'Alle Räume (Reihenfolge, ein-/ausblenden)':'Räume'}));
+  s.append(el('h3',{text:bearb?'Alle Räume (Reihenfolge = Pfad, ein-/ausblenden)':'Räume'}));
   if(bearb&&S.rg.raeume.length>1&&(!S.demo||S.lose))s.append(el('div',{class:'reihe'},el('button',{class:'btn klein',type:'button',id:'bZeit',title:'Ordnet die Räume so, wie sie vor Ort fotografiert wurden (Uhrzeit aus dem Foto). Ändert nur die Reihenfolge.',onclick:()=>nachZeitSortieren()},'Nach Aufnahmezeit sortieren')));
   const liste=bearb?S.rg.raeume:v;
   if(!liste.length)s.append(el('p',{class:'leise',text:'Noch keine Räume.'}));
@@ -2270,7 +2310,7 @@ async function weitergabeBauen(opt={}){
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(g.bild,0,0,c.width,c.height);
     plaene[e.plan.g]={name:g.name,bild:c.toDataURL('image/jpeg',.85),pw:g.pw,ph:g.ph,proben:g.proben.map(p=>({x:r2(p.x),y:r2(p.y)}))};}
   const titel=S.name;
-  const daten={titel,start:startRaum().id,stand:new Date().toLocaleDateString('de-DE'),raeume,plaene};
+  const daten={titel,start:startRaum().id,stand:new Date().toLocaleDateString('de-DE'),raeume,plaene,pfad:pfadAn()};
   const json=JSON.stringify(daten).replace(/</g,'\\u003c');
   const css=$('pnStil').textContent,js=$('pnQuelle').textContent;
   const html=`<!doctype html>
@@ -2295,6 +2335,8 @@ html,body{height:100%;margin:0;font-family:"Segoe UI",system-ui,sans-serif;backg
 ${NOTIZ_CSS}
 ${PROBE_CSS}
 ${KF_CSS}
+${PFAD_CSS}
+.pfadzahl{bottom:auto;top:62px}
 ${VG_CSS}
 #vgKnopf{position:absolute;right:12px;top:56px;z-index:3;border:1px solid rgba(255,255,255,.5);background:rgba(20,30,45,.85);color:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;display:none}
 #vergleich{display:none}#vergleich.vg{display:block}
@@ -2326,6 +2368,8 @@ var scenes={};D.raeume.forEach(function(r){var b=r.blick||{};scenes[r.id]={type:
 var v=pannellum.viewer('pano',{default:{firstScene:D.start,sceneFadeDuration:500,autoLoad:true,compass:false,minHfov:40,maxHfov:120,strings:{loadingLabel:'Wird geladen …',bylineLabel:''}},scenes:scenes});
 ${sichererWechsel.toString()}
 sichererWechsel(v);
+${pfadBauen.toString()}
+if(D.pfad&&D.raeume.length>1)pfadBauen(document.body,v,D.raeume.map(function(r){return{id:r.id,titel:r.titel};}),function(von,nach){var r=null;D.raeume.forEach(function(x){if(x.id===von)r=x;});var t=null;(r?r.durchgaenge:[]).forEach(function(d){if(!t&&d.ziel===nach)t={yaw:d.yaw,pitch:d.pitch};});return t;});
 var leiste=document.getElementById('raeume');
 D.raeume.forEach(function(r){var b=document.createElement('button');b.textContent=r.titel;b.dataset.id=r.id;b.onclick=function(){v.loadScene(r.id);};leiste.appendChild(b);});
 function markiere(id){[].forEach.call(leiste.children,function(b){b.className=b.dataset.id===id?'akt':'';});}

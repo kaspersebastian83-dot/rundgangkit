@@ -712,6 +712,31 @@ const schritt=t=>console.log('✓ '+t);
   // kaputte Datei: Hinweis, nichts geht verloren
   {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#bDirektDazu')]);await fc.setFiles([{name:'kaputt.json',mimeType:'application/json',buffer:Buffer.from('{"format":"anders"}')}]);}
   await page.waitForFunction(()=>/kaputt\.json.*lässt sich nicht öffnen/.test(document.getElementById('melden').textContent));assert.equal(await page.evaluate(()=>S.rg.raeume.length),7);
+  // 8h) Pfad zum Durchklicken: „Weiter“ am Bildrand, Blick zur Tür, Zoom, nächster Raum – auch in der Weitergabe
+  await page.click('#mAnsehen');
+  const pf=await page.evaluate(()=>sichtbar().map(r=>r.id));
+  await page.evaluate(id=>S.viewer.loadScene(id),pf[0]);await page.waitForFunction(id=>S.viewer.getScene()===id&&S.viewer.isLoaded(),pf[0]);
+  await page.waitForFunction(n=>{const z=document.querySelector('#bild .pfadzahl');return z&&z.textContent==='1 / '+n;},pf.length);
+  assert.equal(await page.isVisible('#bild .pfadk.zurueck'),false);
+  assert.match(await page.locator('#bild .pfadk.weiter').textContent(),new RegExp('Weiter.*'+await page.evaluate(id=>raum(id).titel,pf[1])));
+  await page.evaluate(()=>{window.__blicke=[];const lk=S.viewer.lookAt.bind(S.viewer);S.viewer.lookAt=function(p,y,h,...r){__blicke.push([Math.round(p),Math.round(y),Math.round(h)]);return lk(p,y,h,...r);};});
+  await page.click('#bild .pfadk.weiter');
+  await page.waitForFunction(id=>S.viewer.getScene()===id&&S.viewer.isLoaded(),pf[1],{timeout:8000});
+  const blicke=await page.evaluate(()=>__blicke);assert.deepEqual(blicke[0].slice(0,2),[-3,10],'Blick zur Tür: '+JSON.stringify(blicke));assert.equal(blicke[1][2],40,'Zoom');
+  await page.waitForFunction(n=>document.querySelector('#bild .pfadzahl').textContent==='2 / '+n,pf.length);
+  await page.click('#bild .pfadk.zurueck');await page.waitForFunction(id=>S.viewer.getScene()===id&&S.viewer.isLoaded(),pf[0],{timeout:8000});
+  await shot('8h-pfad');
+  // abschaltbar
+  await page.click('#mBearbeiten');await page.waitForSelector('#pfadAn');await page.uncheck('#pfadAn');await page.click('#mAnsehen');
+  await page.waitForFunction(()=>S.viewer&&S.viewer.isLoaded());assert.equal(await page.locator('#bild .pfadk').count(),0);
+  await page.click('#mBearbeiten');await page.check('#pfadAn');await page.click('#mAnsehen');await page.waitForSelector('#bild .pfadk.weiter',{state:'visible'});
+  // Weitergabe
+  {const t=await page.evaluate(async()=>await (await weitergabeBauen({})).text());fs.writeFileSync(path.join(out,'weitergabe-pfad.html'),t);
+    const p8=await neueSeite();await p8.goto(basis+'/tests/out/weitergabe-pfad.html');
+    await p8.waitForFunction(()=>typeof v==='object'&&v.isLoaded&&v.isLoaded()&&document.querySelector('.pfadk.weiter'),null,{timeout:30000});
+    const erst=await p8.evaluate(()=>v.getScene());await p8.click('.pfadk.weiter');await p8.waitForFunction(a=>v.getScene()!==a&&v.isLoaded(),erst,{timeout:8000});
+    assert.equal(await p8.locator('.pfadzahl').textContent(),'2 / '+pf.length);await p8.screenshot({path:path.join(out,'8h-weitergabe.png')});await p8.close();}
+  schritt('Pfad zum Durchklicken: „Weiter“/„Zurück“ am Bildrand in der Reihenfolge der Räume, Blick zur Tür und Zoom, dann nächster Raum; abschaltbar; auch in der weitergegebenen Datei');
   schritt('Arbeitsstand ohne Projekt: speichern als eine Datei (Bilder, Durchgänge, Verpixeln, Karte mit Foto), wieder öffnen und weitermachen; kaputte Datei nur Hinweis');
   schritt('Fotos direkt öffnen ohne Projekt: Knopf und Hineinziehen, Sortierung nach Aufnahmezeit, Hinweise zu flachem Foto und .insp, Doppelte erkannt, Info-Karte mit Foto vom Gerät, Ansicht als Download, Weitergabe; nichts gespeichert, Warnung beim Schließen');
   }
