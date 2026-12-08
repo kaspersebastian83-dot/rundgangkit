@@ -13,6 +13,22 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.7.0 (08.12.2026) – Fotos direkt öffnen, ohne Projekt
+
+Auf Bastis Wunsch: Bilder direkt hochladen, ohne sie aus einem Projekt zu wählen.
+
+- Startfeld: **„360°-Fotos direkt öffnen …“** (normale Dateiauswahl – am Handy auch aus der Fotomediathek) oder Fotos
+  **ins Fenster ziehen**. Kein Projektordner, kein Archiv, nichts wird geschrieben. Kopf: „Rundgang vom TT.MM.JJJJ“.
+- Alles aus dem Bearbeiten geht wie im Projekt (Durchgänge, Notizen, Info-Karten, Verpixeln, Logo, Vorher/Nachher, nach
+  Aufnahmezeit sortieren), außer Plan und Proben. Info-Karten bekommen Fotos/Videos über „Foto oder Video vom Gerät wählen …“.
+- „360°-Fotos hinzufügen …“ und Hineinziehen nehmen weitere Fotos dazu (gleicher Name und gleiche Größe = schon da).
+  Flache Fotos und Kameradateien (.insp/.insv) werden mit Hinweis übergangen.
+- „Ansicht als Foto“ lädt herunter (aus dem Original in voller Schärfe). Sichern nur über **„Als Datei weitergeben …“**;
+  beim Schließen des Fensters und vor „Projektordner öffnen“ warnt RundgangKit.
+- Im Projekt legt Hineinziehen die Fotos wie „360°-Fotos hinzufügen …“ nach „Fotos\_360“.
+
+![Ohne Projekt](docs/direkt.png)
+
 ## 0.6.0 (07.12.2026) – Info-Karten, Logo am Boden, Verpixeln (Ideen wie bei Kuula)
 
 Auf Bastis Wunsch „ein Tool wie kuula.co“ (Mockup 07.12.2026); umgesetzt die drei empfohlenen Teile. „Teilen per Link“ wartet
