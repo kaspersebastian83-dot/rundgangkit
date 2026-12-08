@@ -642,6 +642,55 @@ const schritt=t=>console.log('✓ '+t);
   assert.ok(await streifen(await page.evaluate(id=>S.urls.get(id),KR))>150,'Arbeitskopie verändert');
   schritt(`Info-Karte mit 2 Fotos und Video${videoOk?'':' (Testvideo nur Platzhalter)'} (Auswahl aus „Fotos“ ohne _360/_aussortiert), Fenster mit Blättern, Verpixeln (Rundgang, Ansicht als Foto, Weitergabe), Spektron-Logo am Boden, Format 2 gespeichert`);
 
+  // 8f) Fotos direkt öffnen – ohne Projekt, nichts wird gespeichert
+  {
+  const archivVorher=await page.evaluate(async()=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const l=[];for await(const k of a.keys())l.push(k);return l.sort().join('|');});
+  const jpg=await page.evaluate(async()=>{const mach=async(w,h,farbe,text)=>{const c=new OffscreenCanvas(w,h),x=c.getContext('2d');x.fillStyle=farbe;x.fillRect(0,0,w,h);x.fillStyle='#000';x.font='60px sans-serif';x.fillText(text,w/2-100,h/2);
+      const b=await c.convertToBlob({type:'image/jpeg',quality:.9});return b;};
+    const b64=async b=>{const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s);};
+    return {flur:await b64(await mitExif(await mach(2048,1024,'#cde','Flur'),'2026:12:08 10:05:00')),kueche:await b64(await mitExif(await mach(2048,1024,'#edc','Kueche'),'2026:12:08 10:01:00')),
+      bad:await b64(await mach(2048,1024,'#dec','Bad')),flach:await b64(await mach(800,600,'#ccc','flach')),detail:await b64(await mach(640,480,'#c33','Detail'))};});
+  const F=(name,k,mime='image/jpeg')=>({name,mimeType:mime,buffer:Buffer.from(jpg[k],'base64')});
+  await page.goto(url);await page.waitForSelector('#sDirekt');
+  {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#sDirekt')]);
+    await fc.setFiles([F('Flur.jpg','flur'),F('Küche.jpg','kueche'),F('Grundriss.jpg','flach'),{name:'IMG_1.insp',mimeType:'application/octet-stream',buffer:Buffer.from('xx')}]);}
+  await page.waitForFunction(()=>S.lose&&S.rg&&S.rg.raeume.length===2&&S.viewer&&S.viewer.isLoaded(),null,{timeout:30000});
+  assert.deepEqual(await page.evaluate(()=>S.rg.raeume.map(r=>r.titel)),['Küche','Flur'],'nach Aufnahmezeit');
+  assert.equal(await page.evaluate(()=>S.rg.start),await page.evaluate(()=>S.rg.raeume[0].id));
+  assert.match(await page.locator('#pName').textContent(),/^Rundgang vom \d\d\.\d\d\.\d{4}$/);
+  assert.match(await page.locator('#stand').textContent(),/nur in diesem Fenster, wird nicht gespeichert/);
+  const gelbe=await page.locator('#seite .gelb').allTextContents();
+  assert.ok(gelbe.some(t=>/Grundriss\.jpg.*kein 360°-Foto/.test(t))&&gelbe.some(t=>/IMG_1\.insp.*Kameraformat/.test(t)),'Hinweise: '+gelbe);
+  // dazunehmen (Knopf), doppelt gewähltes Foto wird erkannt
+  {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#bDirektDazu')]);await fc.setFiles([F('Bad.jpg','bad'),F('Flur.jpg','flur')]);}
+  await page.waitForFunction(()=>S.rg.raeume.length===3&&S.aktuell===S.rg.raeume[2].id&&S.viewer.isLoaded());
+  assert.equal(await page.evaluate(()=>S.rg.raeume[2].titel),'Bad');
+  // hineinziehen nimmt dazu
+  await page.evaluate(async b=>{const bin=Uint8Array.from(atob(b),c=>c.charCodeAt(0)),dt=new DataTransfer();dt.items.add(new File([bin],'Keller.jpg',{type:'image/jpeg'}));
+    dispatchEvent(new DragEvent('drop',{dataTransfer:dt,cancelable:true}));},jpg.bad); // gleicher Inhalt, anderer Name
+  await page.waitForFunction(()=>S.rg.raeume.length===4&&S.rg.raeume[3].titel==='Keller');
+  // Bearbeiten: kein Plan-Abschnitt, Durchgang, Verpixeln und Info-Karte mit Foto vom Gerät
+  await page.click('#mBearbeiten');await page.waitForSelector('#bDirektDazu');
+  assert.equal(await page.locator('#seite h3',{hasText:'Ort im Plan'}).count(),0);
+  await page.click('#bNotiz');{const pz=await page.locator('#pano').boundingBox();await page.mouse.click(pz.x+pz.width/2,pz.y+pz.height/2);}
+  await page.waitForSelector('#menue.auf #nzArt');await page.selectOption('#nzArt','karte');await page.fill('#nzTitel','Detail');
+  {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#nzMedienDirekt')]);await fc.setFiles([F('Detail.jpg','detail')]);}
+  assert.equal(await page.locator('#nzMedien .mz').count(),1);await page.click('#nzOk');
+  await page.waitForFunction(()=>(raum(S.aktuell).notizen||[]).some(n=>n.art==='karte'&&n.medien.length===1));
+  // Ansicht als Foto: Download aus dem Original (volle Größe)
+  {const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#bFoto')]);assert.ok(dl);}
+  // Weitergabe: alle vier Räume, Karte mit Foto, Titel
+  const wg=await page.evaluate(async()=>{const b=await weitergabeBauen({});const t=await b.text();return {n:(t.match(/"bild":"data:image\/jpeg/g)||[]).length,karte:/"karte":\{"titel":"Detail"[^}]*"medien":\[\{"typ":"foto"/.test(t),titel:/Rundgang vom/.test(t),h:b.hinweise};});
+  assert.equal(wg.n,4);assert.ok(wg.karte,'Karte fehlt in der Datei');assert.ok(wg.titel);assert.deepEqual(wg.h,[]);
+  // Schließen warnt, im Archiv ist nichts entstanden
+  assert.equal(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});dispatchEvent(e);return e.defaultPrevented;}),true);
+  assert.equal(await page.evaluate(async()=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const l=[];for await(const k of a.keys())l.push(k);return l.sort().join('|');}),archivVorher);
+  await shot('8f-direkt');
+  await page.click('#ordner');await page.waitForSelector('#meldeKnopf');assert.match(await page.locator('#melden').textContent(),/ist dann weg/);assert.equal(await page.evaluate(()=>S.lose&&S.rg.raeume.length),4);
+  page.on('dialog',d=>d.accept());
+  schritt('Fotos direkt öffnen ohne Projekt: Knopf und Hineinziehen, Sortierung nach Aufnahmezeit, Hinweise zu flachem Foto und .insp, Doppelte erkannt, Info-Karte mit Foto vom Gerät, Ansicht als Download, Weitergabe; nichts gespeichert, Warnung beim Schließen');
+  }
+
   // 9) Beispiel ohne Projekt
   await page.goto(url);await page.click('text=Beispiel ansehen');
   await page.waitForFunction(()=>S.demo&&S.viewer&&S.viewer.isLoaded());
