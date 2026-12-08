@@ -589,7 +589,7 @@ async function direktOeffnen(files,dazu){
     kopfFuellen(S.name,'');
     startZeigen({eyebrow:'Ohne Projekt',titel:'Kein 360°-Foto dabei',text:(hinweise.join('\n')||'Es wurde kein Foto gewählt.')+'\n\nRundgangKit braucht 360°-Fotos als JPG im Format 2 : 1 – so, wie die Insta360-App oder Insta360 Studio sie als „360°-Foto“ exportieren.',
       knoepfe:[{...K.direkt,primary:true},K.ordner,K.beispiel]});return;}
-  if(neu.length)S.loseGeaendert=true;
+  if(neu.length){S.loseGeaendert=true;S.loseRev=(S.loseRev||0)+1;}
   rundgangZeigen();
   if(neu.length&&!erste)zuRaum(neu[0].id);
   if(neu.length&&erste&&sichtbar().length>1)setTimeout(()=>melde('Nächster Schritt: oben „Bearbeiten“, dann rechts „Durchgang setzen nach …“ und im Bild auf die Tür klicken. Zwischendurch „Arbeitsstand speichern …“.',12000),9500);
@@ -622,11 +622,12 @@ async function arbeitsstandSpeichern(){
   const name=(S.name+' Arbeitsstand').replace(/[\\/:*?"<>|]+/g,' ').trim()+'.json';
   let ziel=null;
   if(window.showSaveFilePicker){try{ziel=await window.showSaveFilePicker({suggestedName:name,id:'rundgangkit-arbeitsstand',types:[{description:'RundgangKit-Arbeitsstand',accept:{'application/json':['.json']}}]});}catch(e){if(e&&e.name==='AbortError')return;ziel=null;}}
+  const rev=S.loseRev;   // was danach noch geändert wird, ist nicht in der Datei – dann bleibt „nicht gespeichert“ stehen
   let blob;try{blob=await arbeitsstandBauen();}catch(e){arbeit(null);melde('Einpacken fehlgeschlagen: '+(e.message||e),9000);return;}
   try{
     if(ziel){const w=await ziel.createWritable();await w.write(blob);await w.close();}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
-    S.loseGeaendert=false;S.loseGespeichert=new Date();standZeigen();
+    if(S.loseRev===rev){S.loseGeaendert=false;S.loseGespeichert=new Date();}standZeigen();seiteFuellen();
     melde(`Arbeitsstand gespeichert (${(blob.size/1048576).toLocaleString('de-DE',{maximumFractionDigits:1})} MB). Weiterarbeiten: RundgangKit öffnen, „360°-Fotos direkt öffnen …“ und diese Datei wählen. Nicht an Kunden geben – dafür „Als Datei weitergeben …“.`,12000);
   }catch(e){melde('Speichern fehlgeschlagen: '+(e.message||e),9000);}
 }
@@ -637,16 +638,23 @@ async function arbeitsstandOeffnen(f){
     if(o.version>1)throw Error('stammt aus einer neueren RundgangKit-Fassung. Bitte RundgangKit neu laden (Strg + F5).');
     o.rundgang=rundgangPruefen(o.rundgang);}
   catch(e){arbeit(null);melde(`„${f.name}“ lässt sich nicht öffnen: ${e&&e.message||e}`,10000);return;}
-  allesLeeren();S.demo=true;S.lose=true;S.name=String(o.name||'Rundgang');S.nr='';S.rg=o.rundgang;
-  if(location.hash)history.replaceState(null,'',location.pathname+location.search);
-  modus('ansehen');
-  const daten=async u=>await (await fetch(u)).blob();let i=0;
-  for(const r of S.rg.raeume){i++;arbeit(`Bild ${i} von ${S.rg.raeume.length} wird geladen …`,i/S.rg.raeume.length);const u=o.bilder&&o.bilder[r.id];
+  // Erst alle Bilder und Medien prüfen und dekodieren – der offene Rundgang bleibt, bis das geklappt hat
+  const daten=async u=>{const m=/^data:([^;,]*)(;base64)?,/.exec(u);if(!m)throw Error('keine Daten');const t=u.slice(m[0].length);   // selbst dekodieren: kaputte Daten werfen hier, ohne Fehler in der Konsole
+    const roh=m[2]?atob(t):decodeURIComponent(t),a=new Uint8Array(roh.length);for(let k=0;k<roh.length;k++)a[k]=roh.charCodeAt(k);return new Blob([a],{type:m[1]||'application/octet-stream'});},
+    bilder=new Map(),medien=new Map(),kaputt=[];let i=0;
+  for(const r of o.rundgang.raeume){i++;arbeit(`Bild ${i} von ${o.rundgang.raeume.length} wird geladen …`,i/o.rundgang.raeume.length);const u=o.bilder&&o.bilder[r.id];
     if(typeof u!=='string'||!u.startsWith('data:image/'))continue;
     try{const b=await daten(u),bmp=await createImageBitmap(b),c=document.createElement('canvas');c.width=VORSCHAU_BREITE;c.height=VORSCHAU_BREITE/2;c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();
-      S.urls.set(r.id,URL.createObjectURL(b));S.vorschau.set(r.id,URL.createObjectURL(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.8))));}catch{}}
-  for(const [p,u] of Object.entries(o.medien||{}))if(typeof u==='string'&&u.startsWith('data:'))S.medienUrls.set(p,URL.createObjectURL(await daten(u)));
+      bilder.set(r.id,{b,v:await new Promise(ok=>c.toBlob(ok,'image/jpeg',.8))});}catch{kaputt.push(r.titel);}}
+  for(const [p,u] of Object.entries(o.medien&&typeof o.medien==='object'?o.medien:{})){if(typeof u!=='string'||!u.startsWith('data:'))continue;try{medien.set(p,await daten(u));}catch{kaputt.push(p.replace(/^Direkt\//,''));}}
   arbeit(null);
+  if(!bilder.size){melde(`„${f.name}“ lässt sich nicht öffnen: kein lesbares Bild darin.`,10000);return;}
+  allesLeeren();S.demo=true;S.lose=true;S.name=String(o.name||'Rundgang');S.nr='';S.rg=o.rundgang;
+  if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+  for(const [id,x] of bilder){S.urls.set(id,URL.createObjectURL(x.b));S.vorschau.set(id,URL.createObjectURL(x.v));}
+  for(const [p,b] of medien)S.medienUrls.set(p,URL.createObjectURL(b));
+  if(kaputt.length)S.probleme.push(`Im Arbeitsstand ließ sich nicht lesen: ${kaputt.map(t=>'„'+t+'“').join(', ')}.`);
+  modus('ansehen');
   const fehlt=S.rg.raeume.filter(r=>!r.kein360&&!S.urls.has(r.id));
   if(fehlt.length)S.probleme.push(`Im Arbeitsstand fehlt das Bild von ${fehlt.map(r=>'„'+r.titel+'“').join(', ')}.`);
   S.loseGeaendert=false;S.loseGespeichert=null;
@@ -657,7 +665,7 @@ async function arbeitsstandOeffnen(f){
 
 /* ---------- Speichern ---------- */
 async function schreibrecht(h,fragen){const o={mode:'readwrite'};try{if(!h.queryPermission||await h.queryPermission(o)==='granted')return true;return !!(fragen&&h.requestPermission)&&await h.requestPermission(o)==='granted';}catch{return false;}}
-function speichern(){if(S.lose)S.loseGeaendert=true;if(S.demo){standZeigen();return;}clearTimeout(S.speichernTimer);S.speichernTimer=setTimeout(()=>speichernJetzt().catch(()=>{}),700);standZeigen('wird gespeichert …');}
+function speichern(){if(S.lose){S.loseGeaendert=true;S.loseRev=(S.loseRev||0)+1;}if(S.demo){standZeigen();return;}clearTimeout(S.speichernTimer);S.speichernTimer=setTimeout(()=>speichernJetzt().catch(()=>{}),700);standZeigen('wird gespeichert …');}
 async function speichernJetzt(){
   clearTimeout(S.speichernTimer);if(S.demo||!S.dir||!S.rg)return;
   try{

@@ -712,6 +712,14 @@ const schritt=t=>console.log('✓ '+t);
   // kaputte Datei: Hinweis, nichts geht verloren
   {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#bDirektDazu')]);await fc.setFiles([{name:'kaputt.json',mimeType:'application/json',buffer:Buffer.from('{"format":"anders"}')}]);}
   await page.waitForFunction(()=>/kaputt\.json.*lässt sich nicht öffnen/.test(document.getElementById('melden').textContent));assert.equal(await page.evaluate(()=>S.rg.raeume.length),7);
+  // gültige Hülle, aber kaputte Bilder: offener Rundgang bleibt, kein Warten
+  {const k=JSON.parse(fs.readFileSync(standPfad,'utf8'));for(const id in k.bilder)k.bilder[id]='data:image/jpeg;base64,%%%';k.medien={'Direkt/x.jpg':'data:image/jpeg;base64,%%%'};
+    const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#bDirektDazu')]);await fc.setFiles([{name:'halb.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(k))}]);}
+  await page.waitForFunction(()=>/halb\.json.*kein lesbares Bild/.test(document.getElementById('melden').textContent));
+  assert.equal(await page.evaluate(()=>S.rg.raeume.length+':'+S.urls.size+':'+document.getElementById('arbeit').classList.contains('auf')),'7:7:false');
+  // Änderung während des Speicherns bleibt „nicht gespeichert“
+  await page.evaluate(async()=>{let fertig;window.showSaveFilePicker=async()=>({createWritable:async()=>({write:async()=>{raum(S.aktuell).titel+=' x';speichern();},close:async()=>{}})});await arbeitsstandSpeichern();window.showSaveFilePicker=undefined;});
+  assert.equal(await page.evaluate(()=>S.loseGeaendert),true,'Änderung beim Speichern ging als gespeichert durch');
   // 8h) Pfad zum Durchklicken: „Weiter“ am Bildrand, Blick zur Tür, Zoom, nächster Raum – auch in der Weitergabe
   await page.click('#mAnsehen');
   const pf=await page.evaluate(()=>sichtbar().map(r=>r.id));
