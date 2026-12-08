@@ -720,12 +720,18 @@ const schritt=t=>console.log('✓ '+t);
   // Änderung während des Speicherns bleibt „nicht gespeichert“
   await page.evaluate(async()=>{let fertig;window.showSaveFilePicker=async()=>({createWritable:async()=>({write:async()=>{raum(S.aktuell).titel+=' x';speichern();},close:async()=>{}})});await arbeitsstandSpeichern();window.showSaveFilePicker=undefined;});
   assert.equal(await page.evaluate(()=>S.loseGeaendert),true,'Änderung beim Speichern ging als gespeichert durch');
+  // ungespeicherte Änderungen: gespeicherten Rundgang öffnen fragt erst, offener Rundgang bleibt bis zum Knopf
+  {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#bDirektDazu')]);await fc.setFiles(standPfad);}
+  await page.waitForSelector('#meldeKnopf');assert.match(await page.locator('#melden').textContent(),/wird dabei ersetzt/);
+  assert.equal(await page.evaluate(()=>S.rg.raeume.length),7);
+  await page.click('#meldeKnopf');await page.waitForFunction(()=>S.rg.raeume.length===6&&S.viewer&&S.viewer.isLoaded()&&!S.loseGeaendert,null,{timeout:30000});
   // 8h) Pfad zum Durchklicken: „Weiter“ am Bildrand, Blick zur Tür, Zoom, nächster Raum – auch in der Weitergabe
   await page.click('#mAnsehen');
   const pf=await page.evaluate(()=>sichtbar().map(r=>r.id));
   await page.evaluate(id=>S.viewer.loadScene(id),pf[0]);await page.waitForFunction(id=>S.viewer.getScene()===id&&S.viewer.isLoaded(),pf[0]);
   await page.waitForFunction(n=>{const z=document.querySelector('#bild .pfadzahl');return z&&z.textContent==='1 / '+n;},pf.length);
   assert.equal(await page.isVisible('#bild .pfadk.zurueck'),false);
+  assert.equal(await page.evaluate(()=>S.viewer.getContainer().contains(document.querySelector('.pfadk.weiter'))&&S.viewer.getContainer().contains(document.querySelector('.pfadzahl'))),true,'Pfad-Knöpfe müssen im Viewer liegen (Vollbild)');
   assert.match(await page.locator('#bild .pfadk.weiter').textContent(),new RegExp('Weiter.*'+await page.evaluate(id=>raum(id).titel,pf[1])));
   await page.evaluate(()=>{window.__blicke=[];const lk=S.viewer.lookAt.bind(S.viewer);S.viewer.lookAt=function(p,y,h,...r){__blicke.push([Math.round(p),Math.round(y),Math.round(h)]);return lk(p,y,h,...r);};});
   await page.click('#bild .pfadk.weiter');
@@ -742,6 +748,7 @@ const schritt=t=>console.log('✓ '+t);
   {const t=await page.evaluate(async()=>await (await weitergabeBauen({})).text());fs.writeFileSync(path.join(out,'weitergabe-pfad.html'),t);
     const p8=await neueSeite();await p8.goto(basis+'/tests/out/weitergabe-pfad.html');
     await p8.waitForFunction(()=>typeof v==='object'&&v.isLoaded&&v.isLoaded()&&document.querySelector('.pfadk.weiter'),null,{timeout:30000});
+    assert.equal(await p8.evaluate(()=>v.getContainer().contains(document.querySelector('.pfadk.weiter'))),true,'Weitergabe: Pfad-Knöpfe im Viewer');
     const erst=await p8.evaluate(()=>v.getScene());await p8.click('.pfadk.weiter');await p8.waitForFunction(a=>v.getScene()!==a&&v.isLoaded(),erst,{timeout:8000});
     assert.equal(await p8.locator('.pfadzahl').textContent(),'2 / '+pf.length);await p8.screenshot({path:path.join(out,'8h-weitergabe.png')});await p8.close();}
   schritt('Pfad zum Durchklicken: „Weiter“/„Zurück“ am Bildrand in der Reihenfolge der Räume, Blick zur Tür und Zoom, dann nächster Raum; abschaltbar; auch in der weitergegebenen Datei');

@@ -557,11 +557,18 @@ let direktDazu=false;
 function direktWaehlen(dazu){direktDazu=!!dazu;$('direktWahl').click();}
 $('direktWahl').onchange=e=>{const l=[...e.target.files];e.target.value='';if(l.length)direktOeffnen(l,direktDazu&&S.lose);};
 const datumHeute=()=>new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
-async function direktOeffnen(files,dazu){
+// Ungespeicherter Rundgang ohne Projekt: vor dem Ersetzen fragen (Hinweis mit Knopf), sonst true
+const loseUngesichert=()=>!!(S.lose&&S.loseGeaendert&&S.rg&&S.rg.raeume.length);
+function loseErsetzenOk(trotzdem,knopf,weiter){
+  if(trotzdem===true||!loseUngesichert())return true;
+  melde('Der offene Rundgang ohne Projekt wird dabei ersetzt – nicht gespeicherte Änderungen sind dann weg. Vorher „Arbeitsstand speichern …“?',10000,{text:knopf,fn:weiter});
+  return false;}
+async function direktOeffnen(files,dazu,trotzdem){
   if(!WEBGL){melde('Dieser Browser kann keine 360°-Bilder zeigen (WebGL fehlt).',8000);return;}
   const stand=files.find(f=>/\.json$/i.test(f.name));
-  if(stand){if(files.length>1)melde('Ein gespeicherter Rundgang wird für sich geöffnet – die anderen Dateien danach bitte dazunehmen.',8000);await arbeitsstandOeffnen(stand);return;}
+  if(stand){if(files.length>1)melde('Ein gespeicherter Rundgang wird für sich geöffnet – die anderen Dateien danach bitte dazunehmen.',8000);await arbeitsstandOeffnen(stand,trotzdem);return;}
   if(!dazu||!S.lose||!S.rg){
+    if(!loseErsetzenOk(trotzdem,'Trotzdem neu beginnen',()=>direktOeffnen(files,dazu,true)))return;
     allesLeeren();S.demo=true;S.lose=true;S.name='Rundgang vom '+datumHeute();S.nr='';S.rg=leererRundgang();
     if(location.hash)history.replaceState(null,'',location.pathname+location.search);
     modus('ansehen');}
@@ -631,7 +638,7 @@ async function arbeitsstandSpeichern(){
     melde(`Arbeitsstand gespeichert (${(blob.size/1048576).toLocaleString('de-DE',{maximumFractionDigits:1})} MB). Weiterarbeiten: RundgangKit öffnen, „360°-Fotos direkt öffnen …“ und diese Datei wählen. Nicht an Kunden geben – dafür „Als Datei weitergeben …“.`,12000);
   }catch(e){melde('Speichern fehlgeschlagen: '+(e.message||e),9000);}
 }
-async function arbeitsstandOeffnen(f){
+async function arbeitsstandOeffnen(f,trotzdem){
   arbeit('Gespeicherter Rundgang wird geöffnet …',.1);
   let o;
   try{o=JSON.parse(await f.text());if(!o||o.format!==STAND_FORMAT||!o.rundgang)throw Error('keine Arbeitsstand-Datei von RundgangKit');
@@ -649,18 +656,21 @@ async function arbeitsstandOeffnen(f){
   for(const [p,u] of Object.entries(o.medien&&typeof o.medien==='object'?o.medien:{})){if(typeof u!=='string'||!u.startsWith('data:'))continue;try{medien.set(p,await daten(u));}catch{kaputt.push(p.replace(/^Direkt\//,''));}}
   arbeit(null);
   if(!bilder.size){melde(`„${f.name}“ lässt sich nicht öffnen: kein lesbares Bild darin.`,10000);return;}
-  allesLeeren();S.demo=true;S.lose=true;S.name=String(o.name||'Rundgang');S.nr='';S.rg=o.rundgang;
-  if(location.hash)history.replaceState(null,'',location.pathname+location.search);
-  for(const [id,x] of bilder){S.urls.set(id,URL.createObjectURL(x.b));S.vorschau.set(id,URL.createObjectURL(x.v));}
-  for(const [p,b] of medien)S.medienUrls.set(p,URL.createObjectURL(b));
-  if(kaputt.length)S.probleme.push(`Im Arbeitsstand ließ sich nicht lesen: ${kaputt.map(t=>'„'+t+'“').join(', ')}.`);
-  modus('ansehen');
-  const fehlt=S.rg.raeume.filter(r=>!r.kein360&&!S.urls.has(r.id));
-  if(fehlt.length)S.probleme.push(`Im Arbeitsstand fehlt das Bild von ${fehlt.map(r=>'„'+r.titel+'“').join(', ')}.`);
-  S.loseGeaendert=false;S.loseGespeichert=null;
-  if(!sichtbar().length){kopfFuellen(S.name,'');startZeigen({eyebrow:'Ohne Projekt',titel:S.name,text:'In diesem Arbeitsstand ist kein Raum mit Bild.',knoepfe:[{...K.direkt,primary:true},K.ordner,K.beispiel]});return;}
-  rundgangZeigen();
-  melde(`„${S.name}“ geöffnet – weiter geht's. Neue Fotos mit „360°-Fotos hinzufügen …“.`,7000);
+  const anwenden=()=>{
+    allesLeeren();S.demo=true;S.lose=true;S.name=String(o.name||'Rundgang');S.nr='';S.rg=o.rundgang;
+    if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+    for(const [id,x] of bilder){S.urls.set(id,URL.createObjectURL(x.b));S.vorschau.set(id,URL.createObjectURL(x.v));}
+    for(const [p,b] of medien)S.medienUrls.set(p,URL.createObjectURL(b));
+    if(kaputt.length)S.probleme.push(`Im Arbeitsstand ließ sich nicht lesen: ${kaputt.map(t=>'„'+t+'“').join(', ')}.`);
+    modus('ansehen');
+    const fehlt=S.rg.raeume.filter(r=>!r.kein360&&!S.urls.has(r.id));
+    if(fehlt.length)S.probleme.push(`Im Arbeitsstand fehlt das Bild von ${fehlt.map(r=>'„'+r.titel+'“').join(', ')}.`);
+    S.loseGeaendert=false;S.loseGespeichert=null;
+    if(!sichtbar().length){kopfFuellen(S.name,'');startZeigen({eyebrow:'Ohne Projekt',titel:S.name,text:'In diesem Arbeitsstand ist kein Raum mit Bild.',knoepfe:[{...K.direkt,primary:true},K.ordner,K.beispiel]});return;}
+    rundgangZeigen();
+    melde(`„${S.name}“ geöffnet – weiter geht's. Neue Fotos mit „360°-Fotos hinzufügen …“.`,7000);
+  };
+  if(loseErsetzenOk(trotzdem,'Trotzdem öffnen',anwenden))anwenden();
 }
 
 /* ---------- Speichern ---------- */
@@ -821,7 +831,7 @@ function pfadNeu(){
   if(S.pfad){S.pfad.weg();S.pfad=null;}
   if(!S.viewer||S.modus!=='ansehen'||!pfadAn())return;
   const v=sichtbar();if(v.length<2)return;
-  S.pfad=pfadBauen($('bild'),S.viewer,v.map(r=>({id:r.id,titel:r.titel})),(von,nach)=>{const d=(raum(von)||{durchgaenge:[]}).durchgaenge.find(x=>zielVon(x.ziel)===nach);return d?{yaw:d.yaw,pitch:d.pitch}:null;});
+  S.pfad=pfadBauen(S.viewer.getContainer(),S.viewer,v.map(r=>({id:r.id,titel:r.titel})),(von,nach)=>{const d=(raum(von)||{durchgaenge:[]}).durchgaenge.find(x=>zielVon(x.ziel)===nach);return d?{yaw:d.yaw,pitch:d.pitch}:null;});
 }
 function karteFensterBauen(box,k,zu){
   var d=document,w=d.createElement('div'),b=d.createElement('div'),med=d.createElement('div'),tx=d.createElement('div'),fu=d.createElement('div'),i=0,m=k.medien||[];
@@ -1909,7 +1919,7 @@ var v=pannellum.viewer('pano',{default:{firstScene:D.start,sceneFadeDuration:500
 ${sichererWechsel.toString()}
 sichererWechsel(v);
 ${pfadBauen.toString()}
-if(D.pfad&&D.raeume.length>1)pfadBauen(document.body,v,D.raeume.map(function(r){return{id:r.id,titel:r.titel};}),function(von,nach){var r=null;D.raeume.forEach(function(x){if(x.id===von)r=x;});var t=null;(r?r.durchgaenge:[]).forEach(function(d){if(!t&&d.ziel===nach)t={yaw:d.yaw,pitch:d.pitch};});return t;});
+if(D.pfad&&D.raeume.length>1)pfadBauen(v.getContainer(),v,D.raeume.map(function(r){return{id:r.id,titel:r.titel};}),function(von,nach){var r=null;D.raeume.forEach(function(x){if(x.id===von)r=x;});var t=null;(r?r.durchgaenge:[]).forEach(function(d){if(!t&&d.ziel===nach)t={yaw:d.yaw,pitch:d.pitch};});return t;});
 var leiste=document.getElementById('raeume');
 D.raeume.forEach(function(r){var b=document.createElement('button');b.textContent=r.titel;b.dataset.id=r.id;b.onclick=function(){v.loadScene(r.id);};leiste.appendChild(b);});
 function markiere(id){[].forEach.call(leiste.children,function(b){b.className=b.dataset.id===id?'akt':'';});}
