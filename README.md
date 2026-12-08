@@ -13,6 +13,27 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.8.0 (08.12.2026) – Arbeitsstand ohne Projekt speichern, Pfad zum Durchklicken
+
+Basti „Ja, so bauen“: eine Tour ohne Projekt über mehrere Sitzungen bauen (wie bei Kuula); dazu sein Wunsch nach einem
+Pfad zum Abklicken wie bei Google Maps (Pfeil am Bildrand, Zoom in den nächsten Raum).
+
+- **„Arbeitsstand speichern …“** (Seitenleiste, ohne Projekt): eine JSON-Datei mit dem ganzen Rundgang (Räume, Durchgänge,
+  Notizen, Info-Karten, Verpixeln, Logo), den Arbeitskopien und den Fotos/Videos der Karten. Etwa 2–3 MB je Raum.
+- **Weitermachen:** „360°-Fotos direkt öffnen …“ (oder Hineinziehen) und die Datei wählen. Danach weitere Fotos dazunehmen,
+  Kennungen laufen weiter. Kaputte oder fremde Dateien: nur Hinweis, der offene Rundgang bleibt.
+- Die Datei enthält die Bilder **unverpixelt** (verpixelt wird erst beim Zeigen) – nicht an Kunden geben, dafür die Weitergabe.
+  Originale sind nicht dabei; „Ansicht als Foto“ rechnet danach aus der Arbeitskopie.
+- **Pfad zum Durchklicken** (auch im Projekt): Beim Ansehen stehen am Bildrand „Weiter ›“ und „‹ Zurück“ mit dem Namen
+  des nächsten/vorigen Raums und „2 / 5“. Der Pfad ist die Reihenfolge der Räume (▲▼ in Bearbeiten). Ein Klick dreht den Blick
+  zur Tür in den nächsten Raum (falls ein Durchgang gesetzt ist), zoomt hinein und blendet über. Haken „Pfad zum Durchklicken“
+  unter „Ganzer Rundgang“ (Vorgabe an, gespeichert als `pfadAus: true`). Steckt auch in der weitergegebenen Datei.
+
+  ![Pfad](docs/pfad.png)
+
+- Warnung beim Schließen und vor „Projektordner öffnen“ nur noch bei ungesicherten Änderungen; Stand-Zeile zeigt
+  „Arbeitsstand gespeichert um …“. Nach dem ersten Öffnen mehrerer Fotos ein Hinweis, wie man die Räume verbindet.
+
 ## 0.7.0 (08.12.2026) – Fotos direkt öffnen, ohne Projekt
 
 Auf Bastis Wunsch: Bilder direkt hochladen, ohne sie aus einem Projekt zu wählen.
