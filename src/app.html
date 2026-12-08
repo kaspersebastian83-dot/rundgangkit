@@ -571,7 +571,7 @@ async function direktOeffnen(files,dazu){
     try{
       const v=await verkleinern(f);
       if(!v.ist360){hinweise.push(`„${f.name}“ ist kein 360°-Foto (Seitenverhältnis nicht 2 : 1).`);continue;}
-      let datei=f.name,k=1;while(S.originale.has(datei)){k++;datei=f.name.replace(/(\.[^.]+)$/,` (${k})$1`);}
+      let datei=f.name,k=1;while(S.originale.has(datei)){k++;datei=f.name.replace(/(\.[^.]+)?$/,m=>` (${k})`+m);}   // auch ohne Endung
       const az=await aufnahmeZeit(f);
       const r={id:'r'+(++S.rg.zaehler.raum),titel:titelAusDatei(datei),datei,blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[],
         original:{groesse:f.size,geaendert:f.lastModified,breite:v.breite,hoehe:v.hoehe,aufnahme:az.zeit,zeitQuelle:az.quelle},kopie:{breite:v.kb,hoehe:v.kh}};

@@ -687,6 +687,9 @@ const schritt=t=>console.log('✓ '+t);
   assert.equal(await page.evaluate(async()=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const l=[];for await(const k of a.keys())l.push(k);return l.sort().join('|');}),archivVorher);
   await shot('8f-direkt');
   await page.click('#ordner');await page.waitForSelector('#meldeKnopf');assert.match(await page.locator('#melden').textContent(),/ist dann weg/);assert.equal(await page.evaluate(()=>S.lose&&S.rg.raeume.length),4);
+  // gleicher Name ohne Endung, andere Größe: zweiter Name bekommt „ (2)“ (früher Endlosschleife)
+  await page.evaluate(async([a,b])=>{const f=(x,n)=>new File([Uint8Array.from(atob(x),c=>c.charCodeAt(0))],n,{type:'image/jpeg'});await direktOeffnen([f(a,'Pano'),f(b,'Pano')],true);},[jpg.bad,jpg.flur]);
+  assert.deepEqual(await page.evaluate(()=>S.rg.raeume.slice(-2).map(r=>r.datei).sort()),['Pano','Pano (2)']);
   page.on('dialog',d=>d.accept());
   schritt('Fotos direkt öffnen ohne Projekt: Knopf und Hineinziehen, Sortierung nach Aufnahmezeit, Hinweise zu flachem Foto und .insp, Doppelte erkannt, Info-Karte mit Foto vom Gerät, Ansicht als Download, Weitergabe; nichts gespeichert, Warnung beim Schließen');
   }
