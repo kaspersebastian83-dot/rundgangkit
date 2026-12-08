@@ -658,7 +658,7 @@ const schritt=t=>console.log('✓ '+t);
   assert.deepEqual(await page.evaluate(()=>S.rg.raeume.map(r=>r.titel)),['Küche','Flur'],'nach Aufnahmezeit');
   assert.equal(await page.evaluate(()=>S.rg.start),await page.evaluate(()=>S.rg.raeume[0].id));
   assert.match(await page.locator('#pName').textContent(),/^Rundgang vom \d\d\.\d\d\.\d{4}$/);
-  assert.match(await page.locator('#stand').textContent(),/nur in diesem Fenster, wird nicht gespeichert/);
+  assert.match(await page.locator('#stand').textContent(),/Änderungen nur in diesem Fenster/);
   const gelbe=await page.locator('#seite .gelb').allTextContents();
   assert.ok(gelbe.some(t=>/Grundriss\.jpg.*kein 360°-Foto/.test(t))&&gelbe.some(t=>/IMG_1\.insp.*Kameraformat/.test(t)),'Hinweise: '+gelbe);
   // dazunehmen (Knopf), doppelt gewähltes Foto wird erkannt
@@ -686,11 +686,33 @@ const schritt=t=>console.log('✓ '+t);
   assert.equal(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});dispatchEvent(e);return e.defaultPrevented;}),true);
   assert.equal(await page.evaluate(async()=>{const a=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');const l=[];for await(const k of a.keys())l.push(k);return l.sort().join('|');}),archivVorher);
   await shot('8f-direkt');
-  await page.click('#ordner');await page.waitForSelector('#meldeKnopf');assert.match(await page.locator('#melden').textContent(),/ist dann weg/);assert.equal(await page.evaluate(()=>S.lose&&S.rg.raeume.length),4);
+  await page.click('#ordner');await page.waitForSelector('#meldeKnopf');assert.match(await page.locator('#melden').textContent(),/sind dann weg/);assert.equal(await page.evaluate(()=>S.lose&&S.rg.raeume.length),4);
   // gleicher Name ohne Endung, andere Größe: zweiter Name bekommt „ (2)“ (früher Endlosschleife)
   await page.evaluate(async([a,b])=>{const f=(x,n)=>new File([Uint8Array.from(atob(x),c=>c.charCodeAt(0))],n,{type:'image/jpeg'});await direktOeffnen([f(a,'Pano'),f(b,'Pano')],true);},[jpg.bad,jpg.flur]);
   assert.deepEqual(await page.evaluate(()=>S.rg.raeume.slice(-2).map(r=>r.datei).sort()),['Pano','Pano (2)']);
+  // 8g) Arbeitsstand speichern und wieder öffnen
+  await page.evaluate(()=>{const [a,b]=S.rg.raeume;a.durchgaenge.push({id:'d'+(++S.rg.zaehler.durchgang),ziel:b.id,yaw:10,pitch:-3});(a.verpixeln=[]).push({id:'v'+(++S.rg.zaehler.pix),yaw:0,pitch:0,groesse:8});a.titel='Küche hinten';geaendert();});
+  const vorher=await page.evaluate(()=>JSON.stringify(S.rg.raeume.map(r=>[r.id,r.titel,r.durchgaenge,r.verpixeln||[],(r.notizen||[]).map(n=>[n.art,n.titel,(n.medien||[]).length])])));
+  await page.evaluate(()=>{window.showSaveFilePicker=undefined;});
+  const [dlS]=await Promise.all([page.waitForEvent('download'),page.click('#bArbeitsstand')]);
+  const standPfad=path.join(out,'arbeitsstand.json');await dlS.saveAs(standPfad);
+  await page.waitForFunction(()=>/Arbeitsstand gespeichert um/.test(document.getElementById('stand').textContent));
+  assert.equal(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});dispatchEvent(e);return e.defaultPrevented;}),false,'nach dem Speichern keine Warnung');
+  const st=JSON.parse(fs.readFileSync(standPfad,'utf8'));assert.equal(st.format,'spektron-rundgang-arbeitsstand');assert.equal(Object.keys(st.bilder).length,6);assert.equal(Object.keys(st.medien).length,1);
   page.on('dialog',d=>d.accept());
+  await page.goto(url);await page.waitForSelector('#sDirekt');
+  {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#sDirekt')]);await fc.setFiles(standPfad);}
+  await page.waitForFunction(()=>S.lose&&S.rg&&S.rg.raeume.length===6&&S.urls.size===6&&S.viewer&&S.viewer.isLoaded(),null,{timeout:30000});
+  assert.equal(await page.evaluate(()=>JSON.stringify(S.rg.raeume.map(r=>[r.id,r.titel,r.durchgaenge,r.verpixeln||[],(r.notizen||[]).map(n=>[n.art,n.titel,(n.medien||[]).length])]))),vorher);
+  assert.equal(await page.evaluate(()=>S.name),st.name);assert.equal(await page.evaluate(()=>S.medienUrls.size),1);
+  assert.equal(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});dispatchEvent(e);return e.defaultPrevented;}),false);
+  // weiterarbeiten: neues Foto dazu, Zähler laufen weiter
+  {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#bDirektDazu')]);await fc.setFiles([F('Garage.jpg','bad')]);}
+  await page.waitForFunction(()=>S.rg.raeume.length===7);assert.equal(await page.evaluate(()=>S.rg.raeume[6].id),'r7');
+  // kaputte Datei: Hinweis, nichts geht verloren
+  {const [fc]=await Promise.all([page.waitForEvent('filechooser'),page.click('#bDirektDazu')]);await fc.setFiles([{name:'kaputt.json',mimeType:'application/json',buffer:Buffer.from('{"format":"anders"}')}]);}
+  await page.waitForFunction(()=>/kaputt\.json.*lässt sich nicht öffnen/.test(document.getElementById('melden').textContent));assert.equal(await page.evaluate(()=>S.rg.raeume.length),7);
+  schritt('Arbeitsstand ohne Projekt: speichern als eine Datei (Bilder, Durchgänge, Verpixeln, Karte mit Foto), wieder öffnen und weitermachen; kaputte Datei nur Hinweis');
   schritt('Fotos direkt öffnen ohne Projekt: Knopf und Hineinziehen, Sortierung nach Aufnahmezeit, Hinweise zu flachem Foto und .insp, Doppelte erkannt, Info-Karte mit Foto vom Gerät, Ansicht als Download, Weitergabe; nichts gespeichert, Warnung beim Schließen');
   }
 
