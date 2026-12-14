@@ -13,6 +13,20 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.9.0 (14.12.2026) – Ansicht als Foto: „Wände senkrecht“ und Hochformat
+
+Auf Bastis Wunsch: aus 360°-Aufnahmen gerade Fotos für die Bilddoku im Gutachten, ohne kippende Wände.
+
+- Unter „📷 Ansicht als Foto“ stehen jetzt ein Haken **„Wände senkrecht“** (Vorgabe an) und das **Format** (Quer 4 : 3 oder Hoch 3 : 4).
+  Beides merkt sich der Browser.
+- **Wände senkrecht:** Schaut man etwas nach oben oder unten, wird nicht die Kamera geneigt, sondern die Bildebene verschoben
+  (wie bei einem Shift-Objektiv). Die Bildmitte zeigt dieselbe Stelle wie der Bildschirm, aber Wände, Türen, Rohre und Kessel stehen
+  senkrecht. Ab 40° Neigung (Decke, Boden) wird wie bisher geneigt gerechnet, mit Hinweis.
+- **Hochformat** 1200 × 1600 (z. B. für Speicher, Türen, Durchgänge): gleiche Höhe wie auf dem Bildschirm, ein gestrichelter Rahmen
+  zeigt den Ausschnitt.
+
+  ![Hochformat](docs/hochformat.png)
+
 ## 0.8.0 (08.12.2026) – Arbeitsstand ohne Projekt speichern, Pfad zum Durchklicken
 
 Basti „Ja, so bauen“: eine Tour ohne Projekt über mehrere Sitzungen bauen (wie bei Kuula); dazu sein Wunsch nach einem

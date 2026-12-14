@@ -284,6 +284,31 @@ const schritt=t=>console.log('✓ '+t);
   assert.deepEqual(await lies(page,'Fotos/_360/Bad.jpg').then(b=>[b.w,b.h]),[5000,2500]);
   assert.match(await page.locator('#melden').textContent(),/Fotos\\360 Ansichten\\Bad - Ansicht 2\.jpg.*FotoKit/);
   await shot('5b-ansicht-foto');
+  // 5c) „Wände senkrecht“: eine senkrechte Kante neben der Mitte bleibt bei 30° Neigung senkrecht (geneigt rechnen kippt sie)
+  const kante=await page.evaluate(async()=>{const c=new OffscreenCanvas(4000,2000),x=c.getContext('2d');x.fillStyle='#bbb';x.fillRect(0,0,4000,2000);
+    x.fillStyle='#000';x.fillRect(2222-4,0,8,2000);const q=await c.convertToBlob({type:'image/png'}),erg={};   // schwarze Kante bei yaw 20
+    for(const sk of [true,false]){const b=await createImageBitmap(await ansichtRechnen(q,4000,0,30,100,1600,1200,null,sk)),o=new OffscreenCanvas(b.width,b.height),y=o.getContext('2d');y.drawImage(b,0,0);
+      const lage=z=>{const d=y.getImageData(0,z,b.width,1).data;let m=0,mi=0;for(let i=0;i<b.width;i++){const v=255-d[i*4];if(v>m){m=v;mi=i;}}return mi;};erg[sk?'senkrecht':'geneigt']=[lage(80),lage(1120)];}
+    return erg;});
+  assert.ok(Math.abs(kante.senkrecht[0]-kante.senkrecht[1])<=3,'Wände senkrecht: Kante kippt '+JSON.stringify(kante));
+  assert.ok(Math.abs(kante.geneigt[0]-kante.geneigt[1])>=20,'geneigt: Kante müsste kippen '+JSON.stringify(kante));
+  // Bedienung: Haken „Wände senkrecht“ an (Vorgabe), Hochformat 1200 × 1600 mit gestricheltem Rahmen, Einstellung gemerkt
+  assert.equal(await page.locator('#fotoSenkrecht').isChecked(),true);
+  assert.equal(await page.locator('#fotoRahmen').isHidden(),true);
+  await page.selectOption('#fotoFormat','hoch');assert.equal(await page.locator('#fotoRahmen').isVisible(),true);
+  await page.evaluate(()=>S.viewer.lookAt(20,90,90,false));await page.waitForTimeout(500);
+  await page.click('#bFoto');
+  await page.waitForFunction(()=>S.letzteAnsicht==='Bad - Ansicht 3.jpg'&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+  const a3=await farbe('Fotos/360 Ansichten/Bad - Ansicht 3.jpg');assert.deepEqual([a3.w,a3.h],[1200,1600]);
+  await shot('5c-hochformat');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('rundgangkit.ansichtFoto')).format),'hoch');
+  // steiler Blick (60°): geneigt gerechnet, mit Hinweis
+  await page.selectOption('#fotoFormat','quer');assert.equal(await page.locator('#fotoRahmen').isHidden(),true);
+  await page.evaluate(()=>S.viewer.lookAt(60,0,90,false));await page.waitForTimeout(300);
+  await page.click('#bFoto');
+  await page.waitForFunction(()=>S.letzteAnsicht==='Bad - Ansicht 4.jpg'&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+  assert.match(await page.locator('#melden').textContent(),/Steiler Blick/);
+  schritt('„Wände senkrecht“ (Vorgabe an): senkrechte Kante bleibt bei 30° Neigung senkrecht, über 40° geneigt mit Hinweis; Hochformat 1200 × 1600 mit Rahmen, Einstellung gemerkt');
   schritt('Ansicht als Foto: 1600 × 1200 aus dem Original, zeigt genau die Bildmitte des Bildschirms (yaw 90 rot, 45° nach oben blau), fortlaufend nummeriert in „Fotos\\360 Ansichten“');
   schritt('„360°-Fotos hinzufügen …“: JPG nach Fotos\\_360 kopiert und als Raum r4 aufgenommen, Nicht-JPG gemeldet');
 
