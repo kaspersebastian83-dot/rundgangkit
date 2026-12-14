@@ -332,7 +332,12 @@ const schritt=t=>console.log('✓ '+t);
     return erg;});
   for(const [art,[o,u]] of Object.entries(kante2))assert.ok(Math.abs(o-u)<=3,art+': Kante kippt '+JSON.stringify(kante2));
   await shot('5d-rundum');
-  schritt('Rundumsicht als Foto: Zylinder 6000 × 2319 und Abwicklung 4 × 90° (6000 × 1500), beginnen mit dem jetzigen Blick, Senkrechte bleiben senkrecht, in „Fotos\\360 Ansichten“');
+  // schmales Fenster: Leiste bricht um und bleibt ganz im Bildbereich (nichts abgeschnitten)
+  await page.setViewportSize({width:800,height:860});await page.waitForTimeout(300);
+  const leiste=await page.evaluate(()=>{const o=document.getElementById('fotoOpt').getBoundingClientRect(),b=document.getElementById('bild').getBoundingClientRect();return o.left>=b.left&&o.right<=b.right;});
+  assert.ok(leiste,'Leiste unter „Ansicht als Foto“ ragt bei 800 px aus dem Bild');
+  await page.setViewportSize({width:1400,height:860});await page.waitForTimeout(300);
+  schritt('Rundumsicht als Foto: Zylinder 6000 × 2319 und Abwicklung 4 × 90° (6000 × 1500), beginnen mit dem jetzigen Blick, Senkrechte bleiben senkrecht, Leiste bricht im schmalen Fenster um, in „Fotos\\360 Ansichten“');
   schritt('Ansicht als Foto: 1600 × 1200 aus dem Original, zeigt genau die Bildmitte des Bildschirms (yaw 90 rot, 45° nach oben blau), fortlaufend nummeriert in „Fotos\\360 Ansichten“');
   schritt('„360°-Fotos hinzufügen …“: JPG nach Fotos\\_360 kopiert und als Raum r4 aufgenommen, Nicht-JPG gemeldet');
 
