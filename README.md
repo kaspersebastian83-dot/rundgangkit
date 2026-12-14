@@ -13,6 +13,20 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.10.0 (14.12.2026) – Rundumsicht als Foto: 360° Zylinder und Abwicklung
+
+Auf Bastis Wunsch: die ganze Rundumsicht eines Raums als ein „normales“ Bild für die Bilddoku.
+
+- In der Leiste unter „📷 Ansicht als Foto“: **„Rundumsicht: 360° Zylinder“** und **„Abwicklung 4 × 90°“**. Gespeichert wie die
+  Ansichten in „Fotos\360 Ansichten“ („<Raum> - Rundum 360 1.jpg“, „<Raum> - Rundum Abwicklung 1.jpg“), ohne Projekt als Download.
+- **Zylinder** (6000 × 2319): ein durchgehendes Bild, Wände senkrecht, von 45° unten bis 55° oben. Decken- und Bodenkanten sind gebogen.
+- **Abwicklung** (6000 × 1500): vier gerade Ansichten à 90° nebeneinander, wie ein aufgeklappter Raum. Alle Kanten gerade,
+  an den drei Nähten ein Knick.
+- Beide beginnen links mit dem jetzigen Blick (Mitte der ersten 90°). Tipp: vorher frontal auf eine Wand schauen, dann liegen
+  die Nähte der Abwicklung ungefähr in den Raumecken. Gerechnet aus dem Original (bis 6000 Bildpunkte breit), mit Verpixeln.
+
+  ![Rundumsicht](docs/rundumsicht.png)
+
 ## 0.9.0 (14.12.2026) – Ansicht als Foto: „Wände senkrecht“ und Hochformat
 
 Auf Bastis Wunsch: aus 360°-Aufnahmen gerade Fotos für die Bilddoku im Gutachten, ohne kippende Wände.

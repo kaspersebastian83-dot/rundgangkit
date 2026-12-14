@@ -309,6 +309,30 @@ const schritt=t=>console.log('✓ '+t);
   await page.waitForFunction(()=>S.letzteAnsicht==='Bad - Ansicht 4.jpg'&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
   assert.match(await page.locator('#melden').textContent(),/Steiler Blick/);
   schritt('„Wände senkrecht“ (Vorgabe an): senkrechte Kante bleibt bei 30° Neigung senkrecht, über 40° geneigt mit Hinweis; Hochformat 1200 × 1600 mit Rahmen, Einstellung gemerkt');
+  // 5d) Rundumsicht als Foto: beginnt links mit dem jetzigen Blick (yaw 0 → Spalte 0 = yaw −45)
+  await page.evaluate(()=>S.viewer.lookAt(0,0,90,false));await page.waitForTimeout(300);
+  const farbeBei=async(pfad,x,y)=>page.evaluate(async([PROJ,pfad,x,y])=>{let d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner');d=await d.getDirectoryHandle(PROJ);
+    const t=pfad.split('/');for(const n of t.slice(0,-1))d=await d.getDirectoryHandle(n);const b=await createImageBitmap(await (await d.getFileHandle(t.at(-1))).getFile());
+    const c=new OffscreenCanvas(b.width,b.height),k=c.getContext('2d');k.drawImage(b,0,0);const p=k.getImageData(x,y,1,1).data;return{w:b.width,h:b.height,rgb:[p[0],p[1],p[2]]};},[PROJ,pfad,x,y]);
+  await page.click('#bRundZyl');
+  await page.waitForFunction(()=>S.letzteAnsicht==='Bad - Rundum 360 1.jpg'&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:60000});
+  // Zylinder 6000 × 2319: Horizont in Zeile 1364, yaw 90 bei x 2250 (rot), yaw 0 / 45° oben bei x 750, Zeile 409 (blau)
+  let z=await farbeBei('Fotos/360 Ansichten/Bad - Rundum 360 1.jpg',2250,1364);assert.deepEqual([z.w,z.h],[6000,2319]);assert.ok(rot(z.rgb),'Zylinder yaw 90: '+z.rgb);
+  assert.ok(blau((await farbeBei('Fotos/360 Ansichten/Bad - Rundum 360 1.jpg',750,409)).rgb),'Zylinder 45° oben nicht blau');
+  await page.click('#bRundAbw');
+  await page.waitForFunction(()=>S.letzteAnsicht==='Bad - Rundum Abwicklung 1.jpg'&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:60000});
+  // Abwicklung 6000 × 1500: 2. Teil (yaw 90) Mitte x 2250, Horizont Zeile 855 (rot); 1. Teil 45° oben bei x 750, Zeile 105 (blau)
+  z=await farbeBei('Fotos/360 Ansichten/Bad - Rundum Abwicklung 1.jpg',2250,855);assert.deepEqual([z.w,z.h],[6000,1500]);assert.ok(rot(z.rgb),'Abwicklung yaw 90: '+z.rgb);
+  assert.ok(blau((await farbeBei('Fotos/360 Ansichten/Bad - Rundum Abwicklung 1.jpg',750,105)).rgb),'Abwicklung 45° oben nicht blau');
+  // Senkrechte bleiben senkrecht (Kante bei yaw 20 aus 5c): in beiden Arten oben und unten dieselbe Spalte
+  const kante2=await page.evaluate(async()=>{const c=new OffscreenCanvas(4000,2000),x=c.getContext('2d');x.fillStyle='#bbb';x.fillRect(0,0,4000,2000);x.fillStyle='#000';x.fillRect(2222-4,0,8,2000);
+    const q=await c.convertToBlob({type:'image/png'}),erg={};
+    for(const art of ['zylinder','abwicklung']){const b=await createImageBitmap(await rundumRechnen(q,4000,0,art,null)),o=new OffscreenCanvas(b.width,b.height),y=o.getContext('2d');y.drawImage(b,0,0);
+      const lage=z=>{const d=y.getImageData(0,z,1500,1).data;let m=0,mi=0;for(let i=0;i<1500;i++){const v=255-d[i*4];if(v>m){m=v;mi=i;}}return mi;};erg[art]=[lage(60),lage(b.height-60)];}
+    return erg;});
+  for(const [art,[o,u]] of Object.entries(kante2))assert.ok(Math.abs(o-u)<=3,art+': Kante kippt '+JSON.stringify(kante2));
+  await shot('5d-rundum');
+  schritt('Rundumsicht als Foto: Zylinder 6000 × 2319 und Abwicklung 4 × 90° (6000 × 1500), beginnen mit dem jetzigen Blick, Senkrechte bleiben senkrecht, in „Fotos\\360 Ansichten“');
   schritt('Ansicht als Foto: 1600 × 1200 aus dem Original, zeigt genau die Bildmitte des Bildschirms (yaw 90 rot, 45° nach oben blau), fortlaufend nummeriert in „Fotos\\360 Ansichten“');
   schritt('„360°-Fotos hinzufügen …“: JPG nach Fotos\\_360 kopiert und als Raum r4 aufgenommen, Nicht-JPG gemeldet');
 
