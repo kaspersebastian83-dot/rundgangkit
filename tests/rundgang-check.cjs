@@ -356,6 +356,37 @@ const schritt=t=>console.log('✓ '+t);
   await page.click('#mAnsehen');
   schritt('Gleichzeitig woanders gespeichert: nichts überschrieben, Hinweis und „Projekt neu laden“');
 
+  // 6b) Sofort nach einer Änderung „Neu einlesen“: die Änderung ist gespeichert, auch bei Doppelklick
+  await page.click('#mBearbeiten');await page.waitForSelector('#raumName');
+  const vorName=await page.locator('#raumName').inputValue(),vorId=await page.evaluate(()=>S.aktuell);
+  for(const [name,mal] of [['Kurz vorher umbenannt',1],['Und noch einmal',2],[vorName,1]]){
+    await page.evaluate(id=>{if(S.aktuell!==id)zuRaum(id);},vorId);await page.waitForFunction(id=>S.aktuell===id&&S.viewer.isLoaded(),vorId,{timeout:15000});
+    await page.fill('#raumName',name);
+    await page.evaluate(mal=>{document.activeElement.blur();const b=[...document.querySelectorAll('#seite button')].find(b=>b.textContent==='Neu einlesen');for(let i=0;i<mal;i++)b.click();},mal);
+    await page.waitForTimeout(500);
+    await page.waitForFunction(()=>S.rg&&S.viewer&&S.viewer.isLoaded()&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+    assert.equal(await page.evaluate(id=>S.rg.raeume.find(r=>r.id===id).titel,vorId),name,'Änderung kurz vor „Neu einlesen“ ging verloren');
+    assert.equal(JSON.parse((await lies(page,'_Spektron/RundgangKit/_Rundgang.json')).text).raeume.find(r=>r.id===vorId).titel,name);
+  }
+  await page.click('#mAnsehen');
+  schritt('„Neu einlesen“ direkt nach einer Änderung verliert nichts');
+
+  // 6c) Während ein Projekt noch vorbereitet wird, ein anderes öffnen: nichts wird vermischt
+  {const r=await page.evaluate(async()=>{
+      const archiv=await (await navigator.storage.getDirectory()).getDirectoryHandle('Mosaik Archivordner'),namen=['99.0710 Erststr. Dr.Ka','99.0711 Zweitstr. Dr.Ka'],dirs=[];
+      for(const [i,n] of namen.entries()){const d=await archiv.getDirectoryHandle(n,{create:true});dirs.push(d);await d.getDirectoryHandle('_Spektron',{create:true});
+        const f=await (await d.getDirectoryHandle('Fotos',{create:true})).getDirectoryHandle('_360',{create:true});
+        for(const t of i?['Zwei A']:['Eins A','Eins B','Eins C']){const c=new OffscreenCanvas(1000,500);c.getContext('2d').fillRect(0,0,1000,500);await schreibe(f,t+'.jpg',await c.convertToBlob({type:'image/jpeg'}));}}
+      const echt=verkleinern;let warten;const angehalten=new Promise(ok=>warten=ok);let weiter;const tor=new Promise(ok=>weiter=ok);
+      verkleinern=async f=>{if(f.name.startsWith('Eins')){warten();await tor;}return echt(f);};   // das erste Projekt hängt beim Vorbereiten
+      const a=projektOeffnen(dirs[0]);await angehalten;const b=projektOeffnen(dirs[1]);await b;weiter();await a;verkleinern=echt;
+      const titel=async d=>{try{const o=await (await d.getDirectoryHandle('_Spektron')).getDirectoryHandle('RundgangKit');return JSON.parse(await (await (await o.getFileHandle('_Rundgang.json')).getFile()).text()).raeume.map(r=>r.titel);}catch{return null;}};
+      const erg={offen:S.name,raeume:S.rg.raeume.map(r=>r.titel),eins:await titel(dirs[0]),zwei:await titel(dirs[1]),arbeit:document.getElementById('arbeit').classList.contains('auf')};
+      for(const n of namen)await archiv.removeEntry(n,{recursive:true});return erg;});
+    assert.deepEqual(r,{offen:'99.0711 Zweitstr. Dr.Ka',raeume:['Zwei A'],eins:null,zwei:['Zwei A'],arbeit:false},'Räume zweier Projekte vermischt');}
+  await page.goto(url+'?neu#projekt='+encodeURIComponent(PROJ));await page.waitForFunction(()=>S.rg&&S.viewer&&S.viewer.isLoaded()&&!document.getElementById('arbeit').classList.contains('auf'),null,{timeout:30000});
+  schritt('Anderes Projekt öffnen, während das erste noch vorbereitet wird: keine Räume vermischt');
+
   // 7) Als Datei weitergeben: eine HTML-Datei, läuft ohne Spektron und ohne Netz, Durchgänge funktionieren
   const html=await page.evaluate(async()=>await (await weitergabeBauen()).text());
   assert.ok(html.length>200000&&html.includes('Pannellum 2.5.6'));

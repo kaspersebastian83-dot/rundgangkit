@@ -228,7 +228,7 @@ body.ziehen #bild::after{content:"Fotos hier ablegen";position:absolute;inset:10
 </script>
 <script>
 'use strict';
-const VERSION='0.10.0';
+const VERSION='0.10.1';
 const FORMAT='spektron-rundgang',FORMAT_VERSION=2;   // 2: Info-Karten (ältere Fassungen würden sie beim Speichern verlieren)
 const APP_ORDNER='RundgangKit',DATEI='_Rundgang.json',VORHER='_Rundgang.vorher.json';
 const ORDNER_360='_360',ORDNER_360_ALT='360',ANSICHT_ORDNER='360 Ansichten';
@@ -334,7 +334,7 @@ async function fotos360(anlegen){
 async function fotos360Alt(){const f=await fotosOrdner(false);return f?await ordnerFinden(f,ORDNER_360_ALT):null;}
 /** Alle JPGs unter Fotos/360 (bis 3 Ebenen tief, „_“-Ordner zählen nicht). Pfad relativ zu Fotos/360 mit „/“. */
 async function originaleLesen(){
-  S.originale=new Map();S.altPfade=new Set();S.insp=0;
+  const originale=S.originale=new Map(),altPfade=S.altPfade=new Set(),nr=oeffnenLauf;S.insp=0;
   const d=await fotos360(false),alt=await fotos360Alt();if(!d&&!alt)return false;
   let imAlten=false;
   const lauf=async(dir,pfad,tiefe)=>{
@@ -342,8 +342,8 @@ async function originaleLesen(){
     liste.sort((a,b)=>a.name.localeCompare(b.name,'de',{numeric:true}));
     for(const h of liste){
       if(h.kind==='directory'){if(tiefe<3&&!h.name.startsWith('_')&&!h.name.startsWith('.'))await lauf(h,pfad+h.name+'/',tiefe+1);continue;}
-      if(/\.jpe?g$/i.test(h.name)&&!h.name.startsWith('.')){const k=pfad+h.name;if(imAlten){if([...S.originale.keys()].some(x=>gleichName(x,k)))continue;S.altPfade.add(k);}S.originale.set(k,await h.getFile());}
-      else if(/\.ins[pv]$/i.test(h.name))S.insp++;
+      if(/\.jpe?g$/i.test(h.name)&&!h.name.startsWith('.')){const k=pfad+h.name;if(imAlten){if([...originale.keys()].some(x=>gleichName(x,k)))continue;altPfade.add(k);}originale.set(k,await h.getFile());}
+      else if(/\.ins[pv]$/i.test(h.name)){if(nr===oeffnenLauf)S.insp++;}
     }
   };
   if(d)await lauf(d,'',0);
@@ -384,10 +384,12 @@ async function altVerschieben(){
   melde(`${n} Datei${n===1?'':'en'} nach „Fotos\\_360“ verschoben.`+(probleme.length?` Nicht verschoben (bitte von Hand prüfen): ${probleme.join(', ')}`:''),probleme.length?12000:6000);
 }
 async function rundgangLesen(){
-  const rk=await rkOrdner(false);const fh=rk&&await dateiFinden(rk,DATEI);
+  const dir=S.dir,rk=await rkOrdner(false);const fh=rk&&await dateiFinden(rk,DATEI);
+  if(S.dir!==dir)return;   // inzwischen anderes Projekt geöffnet
   if(!fh){S.rg=leererRundgang();S.dateiStand=null;return;}
   const f=await fh.getFile();let o;
   try{o=JSON.parse(await f.text());}catch{throw Error('Die Rundgang-Datei „_Spektron\\'+APP_ORDNER+'\\'+DATEI+'“ ist beschädigt. Im selben Ordner liegt „'+VORHER+'“ mit dem Stand davor.');}
+  if(S.dir!==dir)return;
   S.rg=rundgangPruefen(o);S.dateiStand=f.lastModified;
 }
 /** Neue Fotos als Räume aufnehmen, geänderte merken. Gibt die Räume zurück, deren Arbeitskopie fehlt oder veraltet ist. */
@@ -456,43 +458,48 @@ async function verkleinern(file){
     return{ist360,breite:w,hoehe:h,kopie,vorschau,kb:zb,kh:zh};
   }finally{bmp.close();}
 }
-async function kopienMachen(liste){
+async function kopienMachen(liste,gilt){
   if(!liste.length)return;
   const rk=await rkOrdner(true),bd=await rk.getDirectoryHandle('Bilder',{create:true}),vd=await rk.getDirectoryHandle('Vorschau',{create:true});
   let i=0;
   for(const r of liste){
+    if(!gilt())return;   // inzwischen wurde etwas anderes geöffnet
     i++;arbeit(`360°-Foto ${i} von ${liste.length} wird vorbereitet … (${r.datei})`,(i-1)/liste.length);
     const f=originalZu(r);if(!f)continue;
     try{
       const v=await verkleinern(f);
-      const az=await aufnahmeZeit(f);
+      const az=await aufnahmeZeit(f);if(!gilt())return;
       r.original={groesse:f.size,geaendert:f.lastModified,breite:v.breite,hoehe:v.hoehe,aufnahme:az.zeit,zeitQuelle:az.quelle};
       if(!v.ist360){r.kein360=true;delete r.kopie;continue;}
       delete r.kein360;
       await schreibe(bd,r.id+'.jpg',v.kopie);await schreibe(vd,r.id+'.jpg',v.vorschau);
-      r.kopie={breite:v.kb,hoehe:v.kh,datei:'Bilder/'+r.id+'.jpg'};
+      r.kopie={breite:v.kb,hoehe:v.kh,datei:'Bilder/'+r.id+'.jpg'};if(!gilt())return;
       for(const m of [S.urls,S.vorschau]){const u=m.get(r.id);if(u)URL.revokeObjectURL(u);m.delete(r.id);}
-    }catch(e){S.probleme.push(`„${r.datei}“ ${e.message||e}`);}
+    }catch(e){if(!gilt())return;S.probleme.push(`„${r.datei}“ ${e.message||e}`);}
   }
   arbeit(`Fertig: ${liste.length} Foto${liste.length===1?'':'s'} vorbereitet`,1);
 }
-async function bilderLaden(){
+async function bilderLaden(gilt){
   const rk=await rkOrdner(false);if(!rk)return;
   const bd=await ordnerFinden(rk,'Bilder'),vd=await ordnerFinden(rk,'Vorschau');
   for(const r of S.rg.raeume){
     if(!r.kopie||r.kein360)continue;
-    if(!S.urls.has(r.id)){const fh=bd&&await dateiFinden(bd,r.id+'.jpg');if(fh)S.urls.set(r.id,URL.createObjectURL(await fh.getFile()));else{delete r.kopie;}}
-    if(!S.vorschau.has(r.id)){const fh=vd&&await dateiFinden(vd,r.id+'.jpg');if(fh)S.vorschau.set(r.id,URL.createObjectURL(await fh.getFile()));}
+    if(!S.urls.has(r.id)){const fh=bd&&await dateiFinden(bd,r.id+'.jpg'),f=fh&&await fh.getFile();if(!gilt())return;if(f)S.urls.set(r.id,URL.createObjectURL(f));else{delete r.kopie;}}
+    if(!S.vorschau.has(r.id)){const fh=vd&&await dateiFinden(vd,r.id+'.jpg'),f=fh&&await fh.getFile();if(!gilt())return;if(f)S.vorschau.set(r.id,URL.createObjectURL(f));}
   }
 }
+/** Jedes Leeren zählt weiter: ein noch laufendes Öffnen merkt daran, dass inzwischen etwas anderes geöffnet wurde, und hört auf. */
+let oeffnenLauf=0;
 function allesLeeren(){
+  oeffnenLauf++;
   for(const m of [S.urls,S.vorschau,S.medienUrls]){for(const u of m.values())URL.revokeObjectURL(u);m.clear();}
   for(const t of S.textur.values())if(t.url)URL.revokeObjectURL(t.url);S.textur.clear();S.medien=null;karteZu();
   viewerZu();S.rg=null;S.dir=null;S.demo=false;S.lose=false;S.loseGeaendert=false;S.loseGespeichert=null;S.probleme=[];S.fehlen=new Set();S.originale=new Map();S.setzen=null;S.aktuell=null;S.gespeichertUm=null;S.speicherFehler=null;
-  S.plan=null;S.planFehler=null;S.altPfade=new Set();Object.assign(S.karte,{g:null,modus:null,lage:null});setzenAnzeigen();
+  arbeit(null);S.plan=null;S.planFehler=null;S.altPfade=new Set();Object.assign(S.karte,{g:null,modus:null,lage:null});setzenAnzeigen();
 }
 async function projektOeffnen(dir){
-  allesLeeren();
+  if(!await speichernFertig())return false;
+  allesLeeren();const lauf=oeffnenLauf,gilt=()=>lauf===oeffnenLauf;
   if(!SO){startZeigen({titel:'Fehler',text:'Ein Teil der App fehlt (spektron-ordner.js). Bitte RundgangKit neu laden.',knoepfe:[]});return false;}
   if(!istProjekt(dir.name)&&!(await ordnerFinden(dir,'_Spektron'))){
     startZeigen({eyebrow:'Ordner',titel:dir.name,text:'Das ist kein Projektordner. Wähl den Ordner eines Projekts – sein Name beginnt mit der Projektnummer, z. B. „26.0123 Musterstraße Musterstadt Dr. Ka“.',knoepfe:[{...K.ordner,primary:true},K.direkt,K.beispiel]});return false;}
@@ -502,17 +509,17 @@ async function projektOeffnen(dir){
   S.dir=dir;S.name=dir.name;S.nr=projektNr(dir.name);kopfFuellen(dir.name,'Wird gelesen …');
   try{
     arbeit('Projekt wird gelesen …',0);
-    await rundgangLesen();
-    const hatOrdner=await originaleLesen();
-    await bilderLaden();                       // fehlt eine Arbeitskopie, wird sie unten neu gemacht
+    await rundgangLesen();if(!gilt())return false;
+    const hatOrdner=await originaleLesen();if(!gilt())return false;
+    await bilderLaden(gilt);if(!gilt())return false;                       // fehlt eine Arbeitskopie, wird sie unten neu gemacht
     const {neu,geaendert:neuDa,angelegt}=abgleichen();
-    if(neu.length){await kopienMachen(neu);await bilderLaden();}
+    if(neu.length){await kopienMachen(neu,gilt);if(!gilt())return false;await bilderLaden(gilt);if(!gilt())return false;}
     // Neue Räume nach Aufnahmezeit einreihen (hinter die schon vorhandenen); ganz neuer Rundgang → beginnt mit der ersten Aufnahme
     if(angelegt.length>1){const alle=angelegt.length===S.rg.raeume.length;S.rg.raeume=[...S.rg.raeume.filter(r=>!angelegt.includes(r)),...nachZeit(angelegt)];
       if(alle)S.rg.start=S.rg.raeume[0].id;}
-    if(neu.length||neuDa)await speichernJetzt();
+    if(neu.length||neuDa){await speichernJetzt();if(!gilt())return false;}
     arbeit('Plan aus PlanKit wird gelesen …',.9);
-    await planLesen();
+    await planLesen();if(!gilt())return false;
     arbeit(null);
     projektInUrl(dir.name);
     if(!hatOrdner||!S.rg.raeume.length){leerZeigen(hatOrdner);return true;}
@@ -520,6 +527,7 @@ async function projektOeffnen(dir){
     rundgangZeigen();
     return true;
   }catch(e){
+    if(!gilt())return false;
     arbeit(null);
     startZeigen({eyebrow:'Projekt',titel:dir.name,text:'Das Projekt lässt sich nicht öffnen: '+(e&&e.message||e),knoepfe:[K.ordner,K.beispiel]});return false;
   }
@@ -574,6 +582,7 @@ function loseErsetzenOk(trotzdem,knopf,weiter){
   return false;}
 async function direktOeffnen(files,dazu,trotzdem){
   if(!WEBGL){melde('Dieser Browser kann keine 360°-Bilder zeigen (WebGL fehlt).',8000);return;}
+  if(!await speichernFertig())return;
   const stand=files.find(f=>/\.json$/i.test(f.name));
   if(stand){if(files.length>1)melde('Ein gespeicherter Rundgang wird für sich geöffnet – die anderen Dateien danach bitte dazunehmen.',8000);await arbeitsstandOeffnen(stand,trotzdem);return;}
   if(!dazu||!S.lose||!S.rg){
@@ -581,8 +590,9 @@ async function direktOeffnen(files,dazu,trotzdem){
     allesLeeren();S.demo=true;S.lose=true;S.name='Rundgang vom '+datumHeute();S.nr='';S.rg=leererRundgang();
     if(location.hash)history.replaceState(null,'',location.pathname+location.search);
     modus('ansehen');}
-  const neu=[],hinweise=[];let gleich=0,i=0;
+  const neu=[],hinweise=[],lauf=oeffnenLauf;let gleich=0,i=0;
   for(const f of files){
+    if(lauf!==oeffnenLauf)return;   // inzwischen wurde etwas anderes geöffnet
     i++;arbeit(`360°-Foto ${i} von ${files.length} wird vorbereitet … (${f.name})`,(i-1)/files.length);
     if(/\.ins[pv]$/i.test(f.name)){hinweise.push(`„${f.name}“ ist im Kameraformat. Bitte in der Insta360-App oder in Insta360 Studio als 360°-Foto (JPG) exportieren.`);continue;}
     if(!/\.jpe?g$/i.test(f.name)&&f.type!=='image/jpeg'){hinweise.push(`„${f.name}“ ist kein JPG und wurde nicht übernommen.`);continue;}
@@ -591,12 +601,13 @@ async function direktOeffnen(files,dazu,trotzdem){
       const v=await verkleinern(f);
       if(!v.ist360){hinweise.push(`„${f.name}“ ist kein 360°-Foto (Seitenverhältnis nicht 2 : 1).`);continue;}
       let datei=f.name,k=1;while(S.originale.has(datei)||S.rg.raeume.some(x=>x.datei===datei)){k++;datei=f.name.replace(/(\.[^.]+)?$/,m=>` (${k})`+m);}   // auch ohne Endung
-      const az=await aufnahmeZeit(f);
+      const az=await aufnahmeZeit(f);if(lauf!==oeffnenLauf)return;
       const r={id:'r'+(++S.rg.zaehler.raum),titel:titelAusDatei(datei),datei,blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[],
         original:{groesse:f.size,geaendert:f.lastModified,breite:v.breite,hoehe:v.hoehe,aufnahme:az.zeit,zeitQuelle:az.quelle},kopie:{breite:v.kb,hoehe:v.kh}};
       S.originale.set(datei,f);S.urls.set(r.id,URL.createObjectURL(v.kopie));S.vorschau.set(r.id,URL.createObjectURL(v.vorschau));neu.push(r);
     }catch(e){hinweise.push(`„${f.name}“ ${e&&e.message||e}`);}
   }
+  if(lauf!==oeffnenLauf)return;
   arbeit(null);
   const erste=!S.rg.raeume.length;
   S.rg.raeume.push(...nachZeit(neu));if(erste&&S.rg.raeume.length)S.rg.start=S.rg.raeume[0].id;
@@ -685,8 +696,13 @@ async function arbeitsstandOeffnen(f,trotzdem){
 /* ---------- Speichern ---------- */
 async function schreibrecht(h,fragen){const o={mode:'readwrite'};try{if(!h.queryPermission||await h.queryPermission(o)==='granted')return true;return !!(fragen&&h.requestPermission)&&await h.requestPermission(o)==='granted';}catch{return false;}}
 function speichern(){if(S.lose){S.loseGeaendert=true;S.loseRev=(S.loseRev||0)+1;}if(S.demo){standZeigen();return;}clearTimeout(S.speichernTimer);S.speichernTimer=setTimeout(()=>speichernJetzt().catch(()=>{}),700);standZeigen('wird gespeichert …');}
-async function speichernJetzt(){
-  clearTimeout(S.speichernTimer);if(S.demo||!S.dir||!S.rg)return;
+let speicherLauf=Promise.resolve();
+/** Speichert sofort. Schreibvorgänge laufen nacheinander – sonst hielte der zweite den ersten für eine fremde Änderung. */
+function speichernJetzt(){clearTimeout(S.speichernTimer);S.speichernTimer=null;return speicherLauf=speicherLauf.then(speichernSchreiben);}
+/** Vor einem Wechsel und vor „Neu einlesen“: eine eben gemachte Änderung noch speichern. false = woanders wurde gespeichert (die Meldung steht da). */
+async function speichernFertig(){if(!S.speichernTimer){await speicherLauf;return true;}await speichernJetzt();return S.speicherFehler!=='anders';}
+async function speichernSchreiben(){
+  if(S.demo||!S.dir||!S.rg)return;
   try{
     const rk=await rkOrdner(true);
     const alt=await dateiFinden(rk,DATEI);
@@ -1366,7 +1382,7 @@ async function papierBauen(plan){
 async function planLesen(){
   S.plan=null;S.planFehler=null;
   if(!SO||!S.dir)return;
-  let f=null;
+  const lauf=oeffnenLauf;let f=null;
   try{
     const o=await SO.ort(S.dir,'plankit');if(!o||!o.dir)return;
     const k={nr:S.nr},funde=[];
@@ -1391,9 +1407,10 @@ async function planLesen(){
       const k=pl.calibration,mpu=k&&k.units>0&&k.meters>0?k.meters/k.units:null;
       gs.push({key:x.key,name:x.name,pw:pl.width,ph:pl.height,bild,mpu,
         proben:(Array.isArray(x.markers)?x.markers:[]).filter(m=>m&&m.kind!=='fire'&&Number.isFinite(m.x)&&Number.isFinite(m.y)).map((m,i)=>probeAusMarker(m,i,settings))});}
+    if(lauf!==oeffnenLauf)return;
     if(gs.length)S.plan={datei:f.name,geschosse:gs};
     else S.planFehler=`Im Plan „${f.name}“ ist kein Planbild.`;
-  }catch(e){S.planFehler=(f?`Der Plan „${f.name}“ lässt sich nicht lesen: `:'Der Plan lässt sich nicht lesen: ')+(e&&e.message||e);}
+  }catch(e){if(lauf!==oeffnenLauf)return;S.planFehler=(f?`Der Plan „${f.name}“ lässt sich nicht lesen: `:'Der Plan lässt sich nicht lesen: ')+(e&&e.message||e);}
 }
 async function nutzungLesen(){
   nutzung='';
@@ -1813,7 +1830,8 @@ function projektInUrl(name){
 }
 let zentraleLauf=0;
 async function ausZentrale(name){
-  const lauf=++zentraleLauf;allesLeeren();kopfFuellen(name,'');seiteFuellen();
+  const lauf=++zentraleLauf;if(!await speichernFertig()||lauf!==zentraleLauf)return;
+  allesLeeren();kopfFuellen(name,'');seiteFuellen();
   startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Wird geöffnet …',knoepfe:[]});
   const root=await archiv();if(lauf!==zentraleLauf)return;
   if(!root){startZeigen({eyebrow:'Aus der Projektzentrale',titel:`Projekt ${name}`,text:'Der Archivordner ist in diesem Browser noch nicht bekannt. Öffne ihn einmal in der Projektzentrale – oder wähl hier den Projektordner selbst.',knoepfe:[{...K.ordner,primary:true},K.direkt,K.beispiel]});return;}
@@ -1858,6 +1876,7 @@ function beispielPlan(){
   return c;
 }
 async function beispielZeigen(){
+  if(!await speichernFertig())return;
   allesLeeren();S.demo=true;S.name='Beispiel-Rundgang';S.nr='';
   const rg=leererRundgang();rg.zaehler={raum:2,durchgang:2,notiz:2,pix:0};rg.start='r1';
   rg.raeume=[{id:'r1',titel:'Küche (Beispiel)',datei:'Kueche.jpg',blick:{yaw:0,pitch:0,hfov:100},durchgaenge:[{id:'d1',ziel:'r2',pitch:-2,yaw:0}],notizen:[{id:'n1',art:'befund',text:'Rußfahne über der Tür (Beispiel)',yaw:-8,pitch:24},{id:'n2',art:'karte',titel:'Steckdose (Beispiel)',text:'Verschmorte Doppelsteckdose neben der Tür – vermutlicher Ausgangspunkt. Ein Klick auf eine Info-Karte zeigt Fotos und Text.',medien:[{pfad:'Beispiel/Steckdose.jpg',typ:'foto'}],yaw:30,pitch:-12}],kopie:{},plan:{g:'p',x:260,y:300,pw:1000,ph:600,nord:0}},

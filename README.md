@@ -13,6 +13,13 @@ Aus der Projektzentrale: `#projekt=<Ordnername>` – der Archivordner kommt wie 
 Plan und Entscheidungen: Projekt-Doc `claude/rundgang-360-plan.md` (E1–E8, alle mit Ja beantwortet von Basti am 05.12.2026),
 für 0.2.0 `claude/rundgangkit-karte-ansicht-plan.md` (K1–K6 Ja, K7 Nein, 05.12.2026).
 
+## 0.10.1 (27.12.2026) – Durchsicht: Projekte vermischen sich nicht mehr
+
+- Wer ein zweites Projekt öffnete, während die Fotos des ersten noch vorbereitet wurden, bekam die Räume des ersten Projekts in den
+  Rundgang des zweiten – auch in die gespeicherte Datei. Jetzt bricht das erste Einlesen ab, die Projekte bleiben getrennt.
+- Wer etwas änderte und gleich danach „Neu einlesen“ klickte oder ein anderes Projekt öffnete, verlor diese letzte Änderung. Jetzt
+  wird sie vorher fertig gespeichert.
+
 ## 0.10.0 (14.12.2026) – Rundumsicht als Foto: 360° Zylinder und Abwicklung
 
 Auf Bastis Wunsch: die ganze Rundumsicht eines Raums als ein „normales“ Bild für die Bilddoku.
